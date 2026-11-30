@@ -7,6 +7,8 @@ import { downloadEvidence, exportEvidenceLocal, deleteEvidenceLocal, purgePrivat
 import { signedRelayJson, normalizedRelayUrl } from './net/signedRelay.js';
 import { pushAvailable, registerPush, unregisterPush, reconcilePushOnForeground, pushEnrollmentStatus, pushStatusMessage } from './notifications/push.js';
 import { QrScanner } from './pairing/QrScanner.jsx';
+import { iosIncidentAlertsAvailable, notifyVerifiedIncident } from './notifications/localIncident.js';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { rediscoverPairedLaptop } from './discovery/findPaired.js';
 import { exportIncidents } from './reports/export.js';
 import { askNotificationPermission, askNearbyPermission, askMicrophonePermission } from './permissions/access.js';
@@ -15,7 +17,7 @@ import { checkNotifications, RESULTS } from 'react-native-permissions';
 import { startLiveView } from './media/live.js';
 import { locationStatus } from './location/labels.js';
 import { cacheLastSeen, cacheEvidence, cacheAlerts, clearCachedAlerts, loadAlerts, recordPrivateEvidence, forgetPrivateEvidence, getPreference, setPreference, loadLastSeen, deleteDesktopCache } from './storage/db.js';
-import { ActivityIndicator, Alert, AppState, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View, Image, Platform } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Pressable, ScrollView, StyleSheet, Text, TextInput, View, Image, Platform } from 'react-native';
 import { tokens } from './design/tokens.js';
 import { PaperCard, SectionHeader, StatusPill, PrimaryButton, SecondaryButton, DestructiveButton, ConsentNotice, Toast, EmptyState, LastSeenBadge, EvidenceThumb } from './components/Paper.jsx';
 import { loadIdentity, saveIdentity, clearIdentity } from './storage/identity.js';
@@ -66,6 +68,7 @@ export default function App() {
   const [paidLease, setPaidLease] = useState(null);
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushEnrolled, setPushEnrolled] = useState(false);
+  const [iosIncidentSounds, setIosIncidentSounds] = useState(false);
   const [autoSnapshot, setAutoSnapshot] = useState(true);
   const [autoAlarm, setAutoAlarm] = useState(false);
   const [autoRecord, setAutoRecord] = useState(false);
@@ -89,7 +92,17 @@ export default function App() {
   const [error, setError] = useState('');
   const [transportAvailable, setTransportAvailable] = useState(false);
   const afterId = useRef(0);
+  const incidentBaselineReady = useRef(false);
+  const lastNotifiedIncident = useRef(0);
+  const refreshInFlight = useRef(false);
   const mounted = useRef(true);
+
+  // Historical cursors from a different laptop must never be reused.
+  useEffect(() => {
+    afterId.current = 0;
+    incidentBaselineReady.current = false;
+    lastNotifiedIncident.current = 0;
+  }, [paired?.desktopId]);
 
   useEffect(() => {
     mounted.current = true;
@@ -100,13 +113,15 @@ export default function App() {
       getPreference('person_auto_snapshot'), getPreference('person_auto_alarm'),
       getPreference('person_auto_record'),
       getPreference('commercial_account'), getPreference('commercial_billing_host'),
-    ]).then(([consent, fgs, relay, push, snap, alarm, record, account, billing]) => {
+      getPreference('ios_incident_sounds'),
+    ]).then(([consent, fgs, relay, push, snap, alarm, record, account, billing, iosSounds]) => {
       if (!mounted.current) return;
       setConsented(consent === '1');
       setBackgroundOptIn(fgs === '1');
       setRelayUrl(relay || '');
       setRelayInput(relay || '');
       setPushEnrolled(push === '1');
+      setIosIncidentSounds(iosSounds === '1');
       setAccountId(account || ''); setAccountInput(account || '');
       setBillingHost(billing || ''); setBillingInput(billing || '');
       setAutoSnapshot(snap !== '0');
@@ -221,7 +236,28 @@ export default function App() {
     return new SignedClient(paired, pinnedTransport());
   }, [paired]);
 
+  // Never alert on the initial historical sync. Only newly fetched,
+  // authenticated incident IDs after that baseline may produce an iOS sound.
+  const signalFreshIncidents = useCallback((events) => {
+    if (!Array.isArray(events)) return;
+    const freshIds = events.map((event) => event?.id)
+      .filter((id) => Number.isSafeInteger(id) && id > afterId.current &&
+        id > lastNotifiedIncident.current);
+    if (Platform.OS === 'ios' && iosIncidentSounds && incidentBaselineReady.current &&
+        freshIds.length > 0 && AppState.currentState === 'active') {
+      const latestId = Math.max(...freshIds);
+      // Mark before invoking native notification, so overlapping refreshes
+      // cannot produce duplicate owner alarms for the same incident.
+      lastNotifiedIncident.current = latestId;
+      notifyVerifiedIncident(latestId).catch(() => {});
+    }
+    incidentBaselineReady.current = true;
+  }, [iosIncidentSounds]);
+
   const refresh = useCallback(async () => {
+    if (refreshInFlight.current) return;
+    refreshInFlight.current = true;
+    try {
     if (!paired?.approved || AppState.currentState !== 'active') {
       if (mounted.current) setConnected(false);
       return;
@@ -251,6 +287,7 @@ export default function App() {
       try {
         const result = await client().incidents(afterId.current);
         if (mounted.current && Array.isArray(result.events)) {
+          signalFreshIncidents(result.events);
           setAlerts((old) => {
             const merged = new Map([...old, ...result.events].map((item) => [item.id, item]));
             return [...merged.values()].sort((a,b) => a.id - b.id).slice(-100);
@@ -280,6 +317,7 @@ export default function App() {
           const remoteEvents = await signedRelayJson(paired, relayUrl,
             'POST', '/api/incidents/query', { after_id: afterId.current, limit: 100 });
           if (mounted.current && Array.isArray(remoteEvents.events)) {
+            signalFreshIncidents(remoteEvents.events);
             setAlerts((old) => {
               const merged = new Map([...old, ...remoteEvents.events].map((item) => [item.id, item]));
               return [...merged.values()].sort((a,b) => a.id-b.id).slice(-100);
@@ -291,7 +329,10 @@ export default function App() {
         } catch (_) { /* No offline command queue or synthetic notification. */ }
       }
     }
-  }, [paired, transportAvailable, client, relayUrl, paidLease, accountId]);
+    } finally {
+      refreshInFlight.current = false;
+    }
+  }, [paired, transportAvailable, client, relayUrl, paidLease, accountId, signalFreshIncidents]);
 
   useEffect(() => {
     refresh();
@@ -413,8 +454,8 @@ export default function App() {
         <StatusPill state={paired.approved ? (connected ? 'Online' : 'Offline') : 'Not configured'} />
         <Text style={styles.body}>Desktop ID: {paired.desktopId}</Text>
         {!paired.approved && <SecondaryButton title="Check desktop approval" onPress={approveNow} disabled={busy || !transportAvailable} />}
-        {paired.approved && <SecondaryButton title="Find paired laptop on this Wi-Fi"
-          disabled={busy || Platform.OS !== 'android'}
+        {paired.approved && Platform.OS === 'android' && <SecondaryButton title="Find paired laptop on this Wi-Fi"
+          disabled={busy}
           onPress={() => perform(async () => {
             if (!await askNearbyPermission()) throw new Error('Nearby Wi-Fi permission denied');
             const updated = await rediscoverPairedLaptop(paired);
@@ -423,6 +464,8 @@ export default function App() {
             setNotice('Paired laptop located. Existing certificate and signed identity verified.');
             refresh();
           })} />}
+        {paired.approved && Platform.OS === 'ios' &&
+          <ConsentNotice>iPhone uses the secure address verified during pairing. Automatic Wi-Fi rediscovery is not yet available on iOS; if the laptop address changes, reconnect with a fresh owner-approved pairing.</ConsentNotice>}
       </> : <>
         <SecondaryButton title={scannerVisible ? 'Close QR scanner' : 'Scan laptop QR'} onPress={() => setScannerVisible(!scannerVisible)} disabled={busy || !transportAvailable} />
         {scannerVisible ? <QrScanner onAccepted={(value) => { setQr(value); setScannerVisible(false); }} /> : null}
@@ -617,8 +660,10 @@ export default function App() {
 
     return <PaperCard><SectionHeader title="Settings & privacy" subtitle="Your device, your consent and your security settings." />
       <Text style={styles.body}>Native TLS pinning: {transportAvailable ? 'Bridge present, device testing pending' : 'Not installed'}</Text>
-      <Text style={styles.body}>Push: {pushEnabled ? (pushEnrolled ? 'owner-enrolled' : 'available, not enrolled') : 'not provisioned'}. Native background connection: {backgroundActive ? 'requested; native receipt pending' : 'off'}.</Text>
-      <SecondaryButton title={backgroundOptIn ? 'Turn off background paired connection' : 'Enable optional armed background connection'}
+      {Platform.OS === 'android' ?
+        <Text style={styles.body}>Push: {pushEnabled ? (pushEnrolled ? 'owner-enrolled' : 'available, not enrolled') : 'not provisioned'}. Native background connection: {backgroundActive ? 'requested; native receipt pending' : 'off'}.</Text> :
+        <Text style={styles.body}>iPhone: signed incident checks and optional audible alerts work while this app is open. Background remote push requires a separately configured Apple Push Notification integration. No Android foreground service runs on iOS.</Text>}
+      {Platform.OS === 'android' && <SecondaryButton title={backgroundOptIn ? 'Turn off background paired connection' : 'Enable optional armed background connection'}
         disabled={busy || !paired?.approved}
         onPress={() => {
           if (backgroundOptIn) {
@@ -635,7 +680,30 @@ export default function App() {
               await setPreference('background_opt_in', '1'); setBackgroundOptIn(true);
             }) },
           ]);
-        }} />
+        }} />}
+      {Platform.OS === 'ios' && <>
+        <SecondaryButton title={iosIncidentSounds ? 'Turn off iPhone verified event sounds' : 'Enable iPhone verified event sounds'}
+          disabled={busy || !paired?.approved || !iosIncidentAlertsAvailable()}
+          onPress={() => {
+            if (iosIncidentSounds) {
+              perform(async () => {
+                await setPreference('ios_incident_sounds', '0');
+                setIosIncidentSounds(false);
+              });
+              return;
+            }
+            Alert.alert('Allow iPhone event sounds?', 'Only a new signed incident received while LaptopWatch is open can trigger a generic local notification. No personal details are shown. iOS remote/background push is not enabled.', [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Enable', onPress: () => perform(async () => {
+                if (!iosIncidentAlertsAvailable()) throw new Error('iPhone local alert bridge unavailable');
+                if (!await askNotificationPermission()) throw new Error('iPhone notification permission denied');
+                await setPreference('ios_incident_sounds', '1');
+                setIosIncidentSounds(true);
+              }) },
+            ]);
+          }} />
+        <ConsentNotice>iPhone only sounds an alert for a newly authenticated event after initial history sync. If the app is closed or offline, no background push or sound is promised.</ConsentNotice>
+      </>}
       <PaperCard>
         <SectionHeader title="Verified person response" subtitle="Requires a locally installed SHA-256 verified person model on the laptop." />
         <Text style={styles.body}>Detector: {status?.person_detector_configured ? 'model configured' : 'not configured or laptop offline'}. No alerts are inferred without real verified events.</Text>
@@ -753,8 +821,10 @@ export default function App() {
             setRelayUrl(normalized); setRelayInput(normalized);
             setNotice(normalized ? 'Owner relay configured locally. Enrollment is still required on the relay.' : 'Relay disabled locally.');
           })} />
-        <Text style={styles.body}>Firebase: {pushEnabled ? 'available, opt-in only' : 'not provisioned on this build'}. {pushStatusMessage()}</Text>
-        <SecondaryButton title={pushEnrolled ? 'Request FCM unregistration' : 'Register optional incident notifications'}
+        <Text style={styles.body}>{Platform.OS === 'ios'
+          ? 'iPhone: remote push requires a separately configured Apple service; signed event checks work while the app is open.'
+          : 'Firebase: ' + (pushEnabled ? 'available, opt-in only' : 'not provisioned on this build') + '. ' + pushStatusMessage()}</Text>
+        {Platform.OS === 'android' && <SecondaryButton title={pushEnrolled ? 'Request FCM unregistration' : 'Register optional incident notifications'}
           disabled={!pushEnabled || !paired?.approved || !relayUrl || (!paidAvailable() && !pushEnrolled) || busy}
           onPress={() => Alert.alert(pushEnrolled ? 'Disable push?' : 'Enable incident notifications?', 'Only signed event metadata may trigger generic notifications. Firebase is not an action channel and incident details require a signed query.', [
             { text: 'Cancel', style: 'cancel' },
@@ -771,12 +841,12 @@ export default function App() {
                 setNotice('Push registration accepted by the owner relay.');
               }
             }) },
-          ])} />
-        <SecondaryButton title="Check signed push enrollment" disabled={!pushEnabled || !paired?.approved || !relayUrl || busy}
+          ])} />}
+        {Platform.OS === 'android' && <SecondaryButton title="Check signed push enrollment" disabled={!pushEnabled || !paired?.approved || !relayUrl || busy}
           onPress={() => perform(async () => {
             const remote = await pushEnrollmentStatus(paired, relayUrl);
             setNotice('Signed relay enrollment: ' + (remote.registered === true ? 'registered' : 'not registered'));
-          })} />
+          })} />}
       </PaperCard>
       <Text style={styles.body}>No analytics. No covert recording. Audio and automatic video are off by default.</Text>
       <DestructiveButton title="Forget this paired phone" disabled={!paired || busy}
@@ -801,7 +871,9 @@ export default function App() {
             setLocation(null); setLocationHistory([]); setLastFixFresh(false); setAlerts([]); setEvidence([]); setLocalMedia({}); setSelectedMedia(null);
             setAudioListen(false); setTalkbackEnabled(false);
             if (liveSession.current) { await liveSession.current.stop(); liveSession.current = null; }
-            setLiveStream(null); afterId.current = 0;
+            setLiveStream(null); afterId.current = 0; incidentBaselineReady.current = false;
+            lastNotifiedIncident.current = 0;
+            setIosIncidentSounds(false); await setPreference('ios_incident_sounds', '0').catch(() => {});
           }) },
         ])} />
     </PaperCard>;

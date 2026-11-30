@@ -28,3 +28,6 @@ coverage/
 # Local-only owner Firebase app configuration; prevent accidental staging.
 **/google-services.json
 **/GoogleService-Info.plist
+
+# Derived macOS app-store icon from the tracked original artwork.
+ios/LaptopWatchMobile/Images.xcassets/AppIcon.appiconset/AppIcon-1024.png

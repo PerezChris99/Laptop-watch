@@ -133,3 +133,22 @@ Source changes alone never satisfy final production-release acceptance.
 - [ ] Run `verify_release.py --mode full --acceptance-manifest ...` on a clean tagged candidate
 
 **No release certification is implied by source changes.**
+
+
+## iPhone code-level gates — 30 November 2026
+
+- [x] React Native iPhone native Swift entrypoint and pinned HTTPS are present
+- [x] Remove dangling Xcode native test-target reference
+- [x] Include iOS privacy manifest in application resource bundle
+- [x] Prepare branded opaque 1024px Xcode icon during iOS builds
+- [x] Safe-area provider and explicit iPhone-only notification controls
+- [x] Consent-only local sound for newly signed incidents while app is open
+- [x] Source tests detect icon/bridge/scheme and Android-only setting drift
+- [x] Fix stale Node push-policy test import and isolate policy logic
+- [ ] Generate and review genuine mobile npm and CocoaPods lockfiles
+- [ ] Run Xcode 26+ simulator and physical iPhone builds/tests
+- [ ] Validate QR, pin mismatch, storage, media, notifications, relay and privacy
+- [ ] Provision Apple Developer team, sign, TestFlight, store privacy approval
+- [ ] Configure approved iOS APNs and owner relay if background remote push is required
+
+The iPhone project is **source-integrated**, NOT certified installable.

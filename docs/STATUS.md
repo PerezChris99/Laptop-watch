@@ -124,3 +124,18 @@ integrated suite and real device acceptance, signed installers/archives,
 trusted owner issuer/release approver keys, merchant/relay/FCM/GNSS
 provisioning, security/legal reviews and long-running reliability checks.
 Product readiness must be reassessed after those real runs reveal defects.
+
+
+## 30 November 2026 — iPhone installability source audit
+
+Implemented source-level iOS fixes for Xcode test scheme, packaged privacy
+manifest, generated opaque App Store icon, safe-area navigation, explicit
+iPhone consented foreground incident notifications, and Android-only
+UI separation. Added static iPhone project/preflight checks plus
+Node/Jest/Python regression sources; fixed one stale mobile Node-test import
+and added a pure push-enrollment policy module.
+
+These are reviewed/committed sources only. **No valid dependency locks,
+Xcode/iPhone installation, real Apple signing, APNs background push,
+hardware media or complete integrated tests were executed here.**
+Product release remains BLOCKED until real acceptance.

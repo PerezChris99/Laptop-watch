@@ -8,6 +8,6 @@ Pod::Spec.new do |s|
   s.source_files = 'Sources/**/*.{swift,m}'
   s.swift_version = '5.0'
   s.dependency 'React-Core'
-  s.frameworks = 'Security', 'Foundation'
+  s.frameworks = 'Security', 'Foundation', 'UserNotifications'
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
 end
