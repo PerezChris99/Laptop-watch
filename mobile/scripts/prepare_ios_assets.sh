@@ -11,9 +11,11 @@ test -s "$SOURCE" || { echo 'Original LaptopWatch artwork missing' >&2; exit 1; 
 mkdir -p "$(dirname "$DEST")"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT HUP INT TERM
-# Contain the brand artwork without cropping; pad to Apple's square icon size.
-sips -s format png -Z 1024 "$SOURCE" --out "$TMP/source.png" >/dev/null
-sips -p 1024 1024 --padColor F5F5F7 "$TMP/source.png" --out "$TMP/icon.png" >/dev/null
+# Retain JPEG's opaque RGB channels through contain/pad, then convert
+# to final PNG. App Store primary icons must not have an alpha channel.
+sips -Z 1024 "$SOURCE" --out "$TMP/source.jpg" >/dev/null
+sips -p 1024 1024 --padColor F5F5F7 "$TMP/source.jpg" --out "$TMP/padded.jpg" >/dev/null
+sips -s format png "$TMP/padded.jpg" --out "$TMP/icon.png" >/dev/null
 python3 "$HERE/verify_ios_icon.py" "$TMP/icon.png"
 mv -f "$TMP/icon.png" "$DEST"
 echo 'Prepared the LaptopWatch iPhone/iPad 1024px opaque application icon.'
