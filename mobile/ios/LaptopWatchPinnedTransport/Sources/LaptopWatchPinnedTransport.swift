@@ -3,6 +3,7 @@ import Security
 import CryptoKit
 import React
 import UIKit
+import UserNotifications
 
 /**
  Owner-paired, strict leaf-DER SHA256 trust. Supports self-signed LAN
@@ -439,6 +440,44 @@ final class LaptopWatchPinnedTransport: NSObject {
       ])
     }.resume()
   }
+
+  /// Notification is triggered only after JS validates an authenticated,
+  /// fresh owner-paired incident. No event metadata or personal identifiers
+  /// appear on the lock screen. Permission must already be user-approved.
+  @objc(notifyVerifiedIncident:resolver:rejecter:)
+  func notifyVerifiedIncident(_ incidentId: NSNumber,
+                              resolver resolve: @escaping RCTPromiseResolveBlock,
+                              rejecter reject: @escaping RCTPromiseRejectBlock) {
+    let value = incidentId.int64Value
+    guard value > 0 && value <= 9_007_199_254_740_991 else {
+      reject("INCIDENT_ALERT_INVALID", "Invalid verified incident cursor", nil)
+      return
+    }
+    let center = UNUserNotificationCenter.current()
+    center.getNotificationSettings { settings in
+      guard settings.authorizationStatus == .authorized ||
+            settings.authorizationStatus == .provisional else {
+        resolve(false)
+        return
+      }
+      let content = UNMutableNotificationContent()
+      content.title = "LaptopWatch"
+      content.body = "A new verified event was reported by your paired laptop."
+      content.sound = UNNotificationSound.default
+      let notification = UNNotificationRequest(
+        identifier: "laptopwatch.verified.\\(value)",
+        content: content, trigger: nil
+      )
+      center.add(notification) { error in
+        if error == nil {
+          resolve(true)
+        } else {
+          reject("INCIDENT_ALERT_UNAVAILABLE", "iPhone could not post a local event alert", nil)
+        }
+      }
+    }
+  }
+
 }
 
 private extension Data {
