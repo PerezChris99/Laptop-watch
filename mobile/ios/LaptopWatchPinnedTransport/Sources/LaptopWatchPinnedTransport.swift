@@ -465,7 +465,7 @@ final class LaptopWatchPinnedTransport: NSObject {
       content.body = "A new verified event was reported by your paired laptop."
       content.sound = UNNotificationSound.default
       let notification = UNNotificationRequest(
-        identifier: "laptopwatch.verified.\\(value)",
+        identifier: "laptopwatch.verified.\(value)",
         content: content, trigger: nil
       )
       center.add(notification) { error in
