@@ -7,6 +7,8 @@ import { downloadEvidence, exportEvidenceLocal, deleteEvidenceLocal, purgePrivat
 import { signedRelayJson, normalizedRelayUrl } from './net/signedRelay.js';
 import { pushAvailable, registerPush, unregisterPush, reconcilePushOnForeground, pushEnrollmentStatus, pushStatusMessage } from './notifications/push.js';
 import { QrScanner } from './pairing/QrScanner.jsx';
+import { iosIncidentAlertsAvailable, notifyVerifiedIncident } from './notifications/localIncident.js';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { rediscoverPairedLaptop } from './discovery/findPaired.js';
 import { exportIncidents } from './reports/export.js';
 import { askNotificationPermission, askNearbyPermission, askMicrophonePermission } from './permissions/access.js';
@@ -15,7 +17,7 @@ import { checkNotifications, RESULTS } from 'react-native-permissions';
 import { startLiveView } from './media/live.js';
 import { locationStatus } from './location/labels.js';
 import { cacheLastSeen, cacheEvidence, cacheAlerts, clearCachedAlerts, loadAlerts, recordPrivateEvidence, forgetPrivateEvidence, getPreference, setPreference, loadLastSeen, deleteDesktopCache } from './storage/db.js';
-import { ActivityIndicator, Alert, AppState, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View, Image, Platform } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Pressable, ScrollView, StyleSheet, Text, TextInput, View, Image, Platform } from 'react-native';
 import { tokens } from './design/tokens.js';
 import { PaperCard, SectionHeader, StatusPill, PrimaryButton, SecondaryButton, DestructiveButton, ConsentNotice, Toast, EmptyState, LastSeenBadge, EvidenceThumb } from './components/Paper.jsx';
 import { loadIdentity, saveIdentity, clearIdentity } from './storage/identity.js';
@@ -66,6 +68,7 @@ export default function App() {
   const [paidLease, setPaidLease] = useState(null);
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushEnrolled, setPushEnrolled] = useState(false);
+  const [iosIncidentSounds, setIosIncidentSounds] = useState(false);
   const [autoSnapshot, setAutoSnapshot] = useState(true);
   const [autoAlarm, setAutoAlarm] = useState(false);
   const [autoRecord, setAutoRecord] = useState(false);
@@ -89,6 +92,7 @@ export default function App() {
   const [error, setError] = useState('');
   const [transportAvailable, setTransportAvailable] = useState(false);
   const afterId = useRef(0);
+  const incidentBaselineReady = useRef(false);
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -100,13 +104,15 @@ export default function App() {
       getPreference('person_auto_snapshot'), getPreference('person_auto_alarm'),
       getPreference('person_auto_record'),
       getPreference('commercial_account'), getPreference('commercial_billing_host'),
-    ]).then(([consent, fgs, relay, push, snap, alarm, record, account, billing]) => {
+      getPreference('ios_incident_sounds'),
+    ]).then(([consent, fgs, relay, push, snap, alarm, record, account, billing, iosSounds]) => {
       if (!mounted.current) return;
       setConsented(consent === '1');
       setBackgroundOptIn(fgs === '1');
       setRelayUrl(relay || '');
       setRelayInput(relay || '');
       setPushEnrolled(push === '1');
+      setIosIncidentSounds(iosSounds === '1');
       setAccountId(account || ''); setAccountInput(account || '');
       setBillingHost(billing || ''); setBillingInput(billing || '');
       setAutoSnapshot(snap !== '0');
@@ -221,6 +227,19 @@ export default function App() {
     return new SignedClient(paired, pinnedTransport());
   }, [paired]);
 
+  // Never alert on the initial historical sync. Only newly fetched,
+  // authenticated incident IDs after that baseline may produce an iOS sound.
+  const signalFreshIncidents = useCallback((events) => {
+    if (!Array.isArray(events)) return;
+    const freshIds = events.map((event) => event?.id)
+      .filter((id) => Number.isSafeInteger(id) && id > afterId.current);
+    if (Platform.OS === 'ios' && iosIncidentSounds && incidentBaselineReady.current &&
+        freshIds.length > 0 && AppState.currentState === 'active') {
+      notifyVerifiedIncident(Math.max(...freshIds)).catch(() => {});
+    }
+    incidentBaselineReady.current = true;
+  }, [iosIncidentSounds]);
+
   const refresh = useCallback(async () => {
     if (!paired?.approved || AppState.currentState !== 'active') {
       if (mounted.current) setConnected(false);
@@ -251,6 +270,7 @@ export default function App() {
       try {
         const result = await client().incidents(afterId.current);
         if (mounted.current && Array.isArray(result.events)) {
+          signalFreshIncidents(result.events);
           setAlerts((old) => {
             const merged = new Map([...old, ...result.events].map((item) => [item.id, item]));
             return [...merged.values()].sort((a,b) => a.id - b.id).slice(-100);
@@ -280,6 +300,7 @@ export default function App() {
           const remoteEvents = await signedRelayJson(paired, relayUrl,
             'POST', '/api/incidents/query', { after_id: afterId.current, limit: 100 });
           if (mounted.current && Array.isArray(remoteEvents.events)) {
+            signalFreshIncidents(remoteEvents.events);
             setAlerts((old) => {
               const merged = new Map([...old, ...remoteEvents.events].map((item) => [item.id, item]));
               return [...merged.values()].sort((a,b) => a.id-b.id).slice(-100);
@@ -291,7 +312,7 @@ export default function App() {
         } catch (_) { /* No offline command queue or synthetic notification. */ }
       }
     }
-  }, [paired, transportAvailable, client, relayUrl, paidLease, accountId]);
+  }, [paired, transportAvailable, client, relayUrl, paidLease, accountId, signalFreshIncidents]);
 
   useEffect(() => {
     refresh();
