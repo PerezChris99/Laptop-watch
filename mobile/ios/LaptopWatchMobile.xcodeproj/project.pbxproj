@@ -187,7 +187,7 @@
 			name = "Prepare iOS AppIcon";
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -eu\\n/bin/sh \\"\\$\\{SRCROOT\\}/../scripts/prepare_ios_assets.sh\\"\\n";
+			shellScript = "set -eu\n/bin/sh \"${SRCROOT}/../scripts/prepare_ios_assets.sh\"\n";
 		};
 		00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */ = {
 			isa = PBXShellScriptBuildPhase;
