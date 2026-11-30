@@ -5,6 +5,7 @@ generated artwork. Source artwork lives at docs/images/app_icon.jpg.
 """
 from __future__ import annotations
 from pathlib import Path
+import binascii
 import struct
 import sys
 
@@ -23,8 +24,11 @@ def verify(path: Path) -> None:
         '>IIBBBBB', header[16:29])
     if (width, height, depth, compression, filter_type, interlace) != (1024,1024,8,0,0,0):
         raise ValueError('iOS icon must be 1024x1024, 8-bit, non-interlaced PNG')
-    if color not in (2, 6):
-        raise ValueError('iOS icon must be truecolor PNG (no indexed palette)')
+    if color != 2:
+        raise ValueError('iOS primary icon must be opaque RGB without alpha channel')
+    expected_crc = struct.unpack('>I', header[29:33])[0]
+    if binascii.crc32(header[12:29]) != expected_crc:
+        raise ValueError('PNG app icon IHDR checksum invalid')
     if path.stat().st_size < 1024:
         raise ValueError('Suspiciously small app icon')
 
