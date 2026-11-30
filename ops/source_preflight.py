@@ -314,6 +314,15 @@ def design_and_python() -> None:
 
 
 def main() -> int:
+    require_file("ops/ios_source_audit.py", (
+        "def audit(", "PrivacyInfo.xcprivacy", "AppIcon-1024.png",
+        "Xcode scheme references a nonexistent test target", "notifyVerifiedIncident"))
+    require_file("mobile/scripts/prepare_ios_assets.sh", (
+        "sips", "verify_ios_icon.py", "app_icon.jpg"))
+    require_file("mobile/scripts/verify_ios_icon.py", ("1024", "PNG"))
+    require_file("mobile/src/notifications/localIncident.js", (
+        "iosIncidentAlertsAvailable", "notifyVerifiedIncident", "AppState.currentState"))
+    command([sys.executable, "ops/ios_source_audit.py"])
     require_file("ops/verify_release.py", (
         "release_approved", "release:real-world-acceptance", "BLOCKED",
         "desktop:installer-build", "assembleRelease", "bundleRelease",
