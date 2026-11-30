@@ -95,6 +95,12 @@ export default function App() {
   const incidentBaselineReady = useRef(false);
   const mounted = useRef(true);
 
+  // Historical cursors from a different laptop must never be reused.
+  useEffect(() => {
+    afterId.current = 0;
+    incidentBaselineReady.current = false;
+  }, [paired?.desktopId]);
+
   useEffect(() => {
     mounted.current = true;
     loadIdentity().then(setPaired).catch(() => setError('Secure pairing storage could not be read'));
@@ -434,7 +440,7 @@ export default function App() {
         <StatusPill state={paired.approved ? (connected ? 'Online' : 'Offline') : 'Not configured'} />
         <Text style={styles.body}>Desktop ID: {paired.desktopId}</Text>
         {!paired.approved && <SecondaryButton title="Check desktop approval" onPress={approveNow} disabled={busy || !transportAvailable} />}
-        {paired.approved && <SecondaryButton title="Find paired laptop on this Wi-Fi"
+        {paired.approved && Platform.OS === 'android' && <SecondaryButton title="Find paired laptop on this Wi-Fi"
           disabled={busy || Platform.OS !== 'android'}
           onPress={() => perform(async () => {
             if (!await askNearbyPermission()) throw new Error('Nearby Wi-Fi permission denied');
@@ -444,6 +450,8 @@ export default function App() {
             setNotice('Paired laptop located. Existing certificate and signed identity verified.');
             refresh();
           })} />}
+        {paired.approved && Platform.OS === 'ios' &&
+          <ConsentNotice>iPhone uses the secure address verified during pairing. Automatic Wi-Fi rediscovery is not yet available on iOS; if the laptop address changes, reconnect with a fresh owner-approved pairing.</ConsentNotice>}
       </> : <>
         <SecondaryButton title={scannerVisible ? 'Close QR scanner' : 'Scan laptop QR'} onPress={() => setScannerVisible(!scannerVisible)} disabled={busy || !transportAvailable} />
         {scannerVisible ? <QrScanner onAccepted={(value) => { setQr(value); setScannerVisible(false); }} /> : null}
@@ -638,8 +646,10 @@ export default function App() {
 
     return <PaperCard><SectionHeader title="Settings & privacy" subtitle="Your device, your consent and your security settings." />
       <Text style={styles.body}>Native TLS pinning: {transportAvailable ? 'Bridge present, device testing pending' : 'Not installed'}</Text>
-      <Text style={styles.body}>Push: {pushEnabled ? (pushEnrolled ? 'owner-enrolled' : 'available, not enrolled') : 'not provisioned'}. Native background connection: {backgroundActive ? 'requested; native receipt pending' : 'off'}.</Text>
-      <SecondaryButton title={backgroundOptIn ? 'Turn off background paired connection' : 'Enable optional armed background connection'}
+      {Platform.OS === 'android' ?
+        <Text style={styles.body}>Push: {pushEnabled ? (pushEnrolled ? 'owner-enrolled' : 'available, not enrolled') : 'not provisioned'}. Native background connection: {backgroundActive ? 'requested; native receipt pending' : 'off'}.</Text> :
+        <Text style={styles.body}>iPhone: signed incident checks and optional audible alerts work while this app is open. Background remote push requires a separately configured Apple Push Notification integration. No Android foreground service runs on iOS.</Text>}
+      {Platform.OS === 'android' && <SecondaryButton title={backgroundOptIn ? 'Turn off background paired connection' : 'Enable optional armed background connection'}
         disabled={busy || !paired?.approved}
         onPress={() => {
           if (backgroundOptIn) {
@@ -656,7 +666,30 @@ export default function App() {
               await setPreference('background_opt_in', '1'); setBackgroundOptIn(true);
             }) },
           ]);
-        }} />
+        }} />}
+      {Platform.OS === 'ios' && <>
+        <SecondaryButton title={iosIncidentSounds ? 'Turn off iPhone verified event sounds' : 'Enable iPhone verified event sounds'}
+          disabled={busy || !paired?.approved || !iosIncidentAlertsAvailable()}
+          onPress={() => {
+            if (iosIncidentSounds) {
+              perform(async () => {
+                await setPreference('ios_incident_sounds', '0');
+                setIosIncidentSounds(false);
+              });
+              return;
+            }
+            Alert.alert('Allow iPhone event sounds?', 'Only a new signed incident received while LaptopWatch is open can trigger a generic local notification. No personal details are shown. iOS remote/background push is not enabled.', [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Enable', onPress: () => perform(async () => {
+                if (!iosIncidentAlertsAvailable()) throw new Error('iPhone local alert bridge unavailable');
+                if (!await askNotificationPermission()) throw new Error('iPhone notification permission denied');
+                await setPreference('ios_incident_sounds', '1');
+                setIosIncidentSounds(true);
+              }) },
+            ]);
+          }} />
+        <ConsentNotice>iPhone only sounds an alert for a newly authenticated event after initial history sync. If the app is closed or offline, no background push or sound is promised.</ConsentNotice>
+      </>}
       <PaperCard>
         <SectionHeader title="Verified person response" subtitle="Requires a locally installed SHA-256 verified person model on the laptop." />
         <Text style={styles.body}>Detector: {status?.person_detector_configured ? 'model configured' : 'not configured or laptop offline'}. No alerts are inferred without real verified events.</Text>
@@ -822,7 +855,8 @@ export default function App() {
             setLocation(null); setLocationHistory([]); setLastFixFresh(false); setAlerts([]); setEvidence([]); setLocalMedia({}); setSelectedMedia(null);
             setAudioListen(false); setTalkbackEnabled(false);
             if (liveSession.current) { await liveSession.current.stop(); liveSession.current = null; }
-            setLiveStream(null); afterId.current = 0;
+            setLiveStream(null); afterId.current = 0; incidentBaselineReady.current = false;
+      setIosIncidentSounds(false); await setPreference('ios_incident_sounds', '0').catch(() => {});
           }) },
         ])} />
     </PaperCard>;
