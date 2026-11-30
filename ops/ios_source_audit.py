@@ -11,8 +11,9 @@ import json
 from pathlib import Path
 import plistlib
 import re
-import struct
+import subprocess
 import sys
+from xml.parsers.expat import ExpatError
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -66,7 +67,7 @@ def audit(root: Path = ROOT, *, require_generated_icon: bool = False) -> list[st
             errors.append('Missing SceneDelegate lifecycle declaration')
         if info.get('CFBundleDisplayName') != 'LaptopWatch':
             errors.append('Incorrect iPhone home-screen display name')
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, ExpatError):
         errors.append('Invalid iOS Info.plist XML or required security keys')
 
     try:
@@ -74,7 +75,7 @@ def audit(root: Path = ROOT, *, require_generated_icon: bool = False) -> list[st
         if privacy.get('NSPrivacyTracking') is not False or (
                 not isinstance(privacy.get('NSPrivacyAccessedAPITypes'), list)):
             errors.append('Incomplete iOS privacy manifest structure')
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, ExpatError):
         errors.append('Invalid iOS privacy manifest')
     required(project, 'PrivacyInfo.xcprivacy in Resources', 'project.pbxproj')
     required(project, 'Prepare iOS AppIcon', 'project.pbxproj')
@@ -112,14 +113,17 @@ def audit(root: Path = ROOT, *, require_generated_icon: bool = False) -> list[st
     required(verify_script, '1024', 'verify_ios_icon.py')
     if require_generated_icon:
         target = root / native / 'Images.xcassets/AppIcon.appiconset/AppIcon-1024.png'
-        try:
-            with target.open('rb') as handle:
-                header = handle.read(29)
-            if (not header.startswith(bytes((137, 80, 78, 71, 13, 10, 26, 10))) or
-                    struct.unpack('>II', header[16:24]) != (1024, 1024)):
-                errors.append('Generated iPhone icon must be 1024px PNG')
-        except (OSError, ValueError, struct.error):
+        if not target.is_file():
             errors.append('Generated 1024px iPhone icon is missing or invalid')
+        else:
+            try:
+                result = subprocess.run([sys.executable,
+                    str(root / 'mobile/scripts/verify_ios_icon.py'), str(target)],
+                    timeout=15, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                if result.returncode:
+                    errors.append('Generated iPhone icon is invalid (dimensions, CRC or alpha)')
+            except (OSError, subprocess.TimeoutExpired):
+                errors.append('Generated 1024px iPhone icon validation unavailable')
 
     for token in ('use_react_native!', 'use_native_modules!',
                   "pod 'LaptopWatchPinnedTransport'"):
