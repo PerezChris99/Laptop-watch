@@ -5,6 +5,7 @@
  */
 import { NativeModules, Platform } from 'react-native';
 import { signedRelayJson, normalizedRelayUrl } from '../net/signedRelay.js';
+import { canEnablePush } from './policy.js';
 
 /** @returns {Promise<boolean>} */
 export async function pushAvailable() {
@@ -16,8 +17,13 @@ export async function pushAvailable() {
 
 /** @param {object} paired @param {string} relayUrl @returns {Promise<object>} */
 export async function registerPush(paired, relayUrl) {
-  if (!paired?.approved || !await pushAvailable()) {
-    throw new Error('FCM not configured or signed pairing unavailable');
+  const nativeAvailable = await pushAvailable();
+  if (!canEnablePush({
+    ownerOptedIn: paired?.approved === true,
+    relayConfigured: typeof relayUrl === 'string' && relayUrl.length > 0,
+    firebaseConfigured: nativeAvailable,
+  })) {
+    throw new Error('FCM, owner consent or signed relay is unavailable');
   }
   const trusted = normalizedRelayUrl(relayUrl);
   const token = await NativeModules.LaptopWatchPush.getToken();
