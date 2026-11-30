@@ -441,7 +441,7 @@ export default function App() {
         <Text style={styles.body}>Desktop ID: {paired.desktopId}</Text>
         {!paired.approved && <SecondaryButton title="Check desktop approval" onPress={approveNow} disabled={busy || !transportAvailable} />}
         {paired.approved && Platform.OS === 'android' && <SecondaryButton title="Find paired laptop on this Wi-Fi"
-          disabled={busy || Platform.OS !== 'android'}
+          disabled={busy}
           onPress={() => perform(async () => {
             if (!await askNearbyPermission()) throw new Error('Nearby Wi-Fi permission denied');
             const updated = await rediscoverPairedLaptop(paired);
@@ -807,8 +807,10 @@ export default function App() {
             setRelayUrl(normalized); setRelayInput(normalized);
             setNotice(normalized ? 'Owner relay configured locally. Enrollment is still required on the relay.' : 'Relay disabled locally.');
           })} />
-        <Text style={styles.body}>Firebase: {pushEnabled ? 'available, opt-in only' : 'not provisioned on this build'}. {pushStatusMessage()}</Text>
-        <SecondaryButton title={pushEnrolled ? 'Request FCM unregistration' : 'Register optional incident notifications'}
+        <Text style={styles.body}>{Platform.OS === 'ios'
+          ? 'iPhone: remote push requires a separately configured Apple service; signed event checks work while the app is open.'
+          : 'Firebase: ' + (pushEnabled ? 'available, opt-in only' : 'not provisioned on this build') + '. ' + pushStatusMessage()}</Text>
+        {Platform.OS === 'android' && <SecondaryButton title={pushEnrolled ? 'Request FCM unregistration' : 'Register optional incident notifications'}
           disabled={!pushEnabled || !paired?.approved || !relayUrl || (!paidAvailable() && !pushEnrolled) || busy}
           onPress={() => Alert.alert(pushEnrolled ? 'Disable push?' : 'Enable incident notifications?', 'Only signed event metadata may trigger generic notifications. Firebase is not an action channel and incident details require a signed query.', [
             { text: 'Cancel', style: 'cancel' },
@@ -825,12 +827,12 @@ export default function App() {
                 setNotice('Push registration accepted by the owner relay.');
               }
             }) },
-          ])} />
-        <SecondaryButton title="Check signed push enrollment" disabled={!pushEnabled || !paired?.approved || !relayUrl || busy}
+          ])} />}
+        {Platform.OS === 'android' && <SecondaryButton title="Check signed push enrollment" disabled={!pushEnabled || !paired?.approved || !relayUrl || busy}
           onPress={() => perform(async () => {
             const remote = await pushEnrollmentStatus(paired, relayUrl);
             setNotice('Signed relay enrollment: ' + (remote.registered === true ? 'registered' : 'not registered'));
-          })} />
+          })} />}
       </PaperCard>
       <Text style={styles.body}>No analytics. No covert recording. Audio and automatic video are off by default.</Text>
       <DestructiveButton title="Forget this paired phone" disabled={!paired || busy}
@@ -856,7 +858,7 @@ export default function App() {
             setAudioListen(false); setTalkbackEnabled(false);
             if (liveSession.current) { await liveSession.current.stop(); liveSession.current = null; }
             setLiveStream(null); afterId.current = 0; incidentBaselineReady.current = false;
-      setIosIncidentSounds(false); await setPreference('ios_incident_sounds', '0').catch(() => {});
+            setIosIncidentSounds(false); await setPreference('ios_incident_sounds', '0').catch(() => {});
           }) },
         ])} />
     </PaperCard>;
