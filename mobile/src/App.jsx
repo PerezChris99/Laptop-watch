@@ -93,12 +93,15 @@ export default function App() {
   const [transportAvailable, setTransportAvailable] = useState(false);
   const afterId = useRef(0);
   const incidentBaselineReady = useRef(false);
+  const lastNotifiedIncident = useRef(0);
+  const refreshInFlight = useRef(false);
   const mounted = useRef(true);
 
   // Historical cursors from a different laptop must never be reused.
   useEffect(() => {
     afterId.current = 0;
     incidentBaselineReady.current = false;
+    lastNotifiedIncident.current = 0;
   }, [paired?.desktopId]);
 
   useEffect(() => {
@@ -238,15 +241,23 @@ export default function App() {
   const signalFreshIncidents = useCallback((events) => {
     if (!Array.isArray(events)) return;
     const freshIds = events.map((event) => event?.id)
-      .filter((id) => Number.isSafeInteger(id) && id > afterId.current);
+      .filter((id) => Number.isSafeInteger(id) && id > afterId.current &&
+        id > lastNotifiedIncident.current);
     if (Platform.OS === 'ios' && iosIncidentSounds && incidentBaselineReady.current &&
         freshIds.length > 0 && AppState.currentState === 'active') {
-      notifyVerifiedIncident(Math.max(...freshIds)).catch(() => {});
+      const latestId = Math.max(...freshIds);
+      // Mark before invoking native notification, so overlapping refreshes
+      // cannot produce duplicate owner alarms for the same incident.
+      lastNotifiedIncident.current = latestId;
+      notifyVerifiedIncident(latestId).catch(() => {});
     }
     incidentBaselineReady.current = true;
   }, [iosIncidentSounds]);
 
   const refresh = useCallback(async () => {
+    if (refreshInFlight.current) return;
+    refreshInFlight.current = true;
+    try {
     if (!paired?.approved || AppState.currentState !== 'active') {
       if (mounted.current) setConnected(false);
       return;
@@ -317,6 +328,9 @@ export default function App() {
           }
         } catch (_) { /* No offline command queue or synthetic notification. */ }
       }
+    }
+    } finally {
+      refreshInFlight.current = false;
     }
   }, [paired, transportAvailable, client, relayUrl, paidLease, accountId, signalFreshIncidents]);
 
@@ -858,6 +872,7 @@ export default function App() {
             setAudioListen(false); setTalkbackEnabled(false);
             if (liveSession.current) { await liveSession.current.stop(); liveSession.current = null; }
             setLiveStream(null); afterId.current = 0; incidentBaselineReady.current = false;
+            lastNotifiedIncident.current = 0;
             setIosIncidentSounds(false); await setPreference('ios_incident_sounds', '0').catch(() => {});
           }) },
         ])} />
