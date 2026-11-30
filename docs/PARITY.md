@@ -87,3 +87,20 @@ of full visual one-for-one legacy reproduction.
 
 The source migration and owner-approved retirement are recorded. **Verified
 runtime parity and commercial release remain blocked until real tests pass.**
+
+
+## iPhone source-hardening audit — 30 November 2026
+
+The iOS app is the same React Native client with a native Swift pinned
+transport, media/evidence handling and signed relay, not a separate demo.
+Recent source changes fix the blank AppIcon set, stale Xcode scheme test
+target, privacy manifest resource inclusion, SafeAreaProvider, and inactive
+Android-only controls in iPhone settings. An explicit iOS sound option can
+present generic local notifications **only after newly authenticated
+incidents while the app is open**; no APNs or always-on background promise.
+
+Still NOT verified: real iPhone installs, Xcode compilation, pod resolution,
+Keychain/SQLCipher, WebRTC, real media/export, local network prompts, Apple
+account/team signing, TestFlight, App Store policy, background APNs, and
+Android/iOS release acceptance. See
+[iPhone release instructions](IOS_IPHONE_INSTALLATION.md).

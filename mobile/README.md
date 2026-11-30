@@ -113,3 +113,27 @@ integration**, not a second app or an unfinished migration.
 Source-level retirement is distinct from successful Android/iOS builds,
 functional parity, signing or commercial acceptance. See the
 [canonical parity gates](../docs/PARITY.md) and [release runbook](../docs/RELEASE_RUNBOOK.md).
+
+
+## iPhone implementation checkpoint — 30 November 2026
+
+- iPhone and Android share the same JS application, navigation and signed
+  Ed25519/TLS pairing, protected storage, live media and evidence controls.
+- Xcode scheme no longer references an untracked test bundle;
+  privacy manifest is packaged in target Resources.
+- macOS/Xcode builds automatically derive a 1024×1024 opaque RGB app
+  icon from the tracked original LaptopWatch artwork. The icon generator
+  and checker are in `mobile/scripts` and invoked by npm `preios`/Xcode.
+- Root uses `react-native-safe-area-context` for notched iPhones.
+- Opt-in iPhone local notification sounds only signal **fresh signed**
+  incidents after the initial history sync, while the app is foregrounded.
+  Nothing is auto-enrolled with APNs, and no event PII appears in alerts.
+- Android-only connectedDevice foreground and Firebase registration buttons
+  are no longer presented as functional iPhone controls.
+- The preflight now runs `ops/ios_source_audit.py`; Jest/Node source
+  regressions were added. No complete Xcode build was run.
+
+**Open [iPhone installation and acceptance](../docs/IOS_IPHONE_INSTALLATION.md)**
+for the Mac install/test commands. Background APNs and automatic iPhone
+mDNS rediscovery remain missing, and the native implementation remains
+uncertified until real iPhone tests are completed.

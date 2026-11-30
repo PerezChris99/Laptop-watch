@@ -232,3 +232,16 @@ commit-bound independent sign-off and encrypted SQLite recovery.
 See [product release operations](docs/PRODUCT_RELEASE_OPERATIONS.md).
 Until native build, real hardware, merchant, security and legal checks
 are completed, this repository remains **not approved for release**.
+
+
+### iPhone application — 30 November 2026
+
+The same React Native mobile application now includes strengthened iPhone
+Xcode packaging, automatic icon generation from the tracked brand artwork,
+privacy manifest bundling, notched-display safe areas, foreground-only
+opt-in signed-incident sounds and dedicated iOS source checks. iOS 15.1+
+is the current deployment target. **No iPhone build/install was executed**.
+For exact Mac, iPhone, and Apple release steps see
+[iPhone installation and acceptance](docs/IOS_IPHONE_INSTALLATION.md).
+Apple signing, actual dependency locks, physical-device tests and
+background remote push/APNs remain separate production gates.
