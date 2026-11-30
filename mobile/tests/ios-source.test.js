@@ -14,6 +14,8 @@ test('iPhone owner interface separates iOS alerts from Android-only services', (
   assert.match(app, /signalFreshIncidents\(result\.events\)/);
   assert.match(app, /signalFreshIncidents\(remoteEvents\.events\)/);
   assert.match(app, /notifyVerifiedIncident/);
+  assert.match(app, /refreshInFlight\.current/);
+  assert.match(app, /lastNotifiedIncident\.current/);
 });
 
 test('iPhone local alert native bridge is explicitly owner opt-in and generic', () => {
