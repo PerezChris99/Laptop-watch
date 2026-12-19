@@ -12,7 +12,7 @@ import os
 import re
 import time
 
-EVIDENCE_NAME = re.compile(r"^(?:photo-[0-9a-f]{32}\.jpg|video-[0-9a-f]{32}\.mp4)$")
+EVIDENCE_NAME = re.compile(r"^(?:photo-[0-9a-f]{32}\.jpg|video-[0-9a-f]{32}\.mp4)\.lwenc$")
 
 
 class StorageLimitExceeded(RuntimeError):

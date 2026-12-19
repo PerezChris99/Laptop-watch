@@ -313,7 +313,7 @@ export default function App () {
               })}>Purge expired evidence</button>
             <p className="muted">When the gateway is active, cleanup uses its private owner channel and protects an ongoing recording. When it is stopped, cleanup runs locally without opening a network listener.</p>
           </div>
-          <p className="muted">Evidence remains on this laptop. Export or share manually only with the permission of affected people.</p>
+          <p className="muted">Evidence is encrypted in the laptop vault. Files in this folder are encrypted vault objects, not directly playable JPEG/MP4 files. View or export decrypted copies through an authenticated paired phone; share only with the permission of affected people.</p>
         </>}
         {page === 'alerts' && <>
           <h1>Verified person alerts</h1>

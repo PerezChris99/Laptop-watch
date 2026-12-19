@@ -475,8 +475,8 @@ fn evidence_files(app: AppHandle) -> Result<Vec<EvidenceFile>, String> {
         let Ok(file_type) = entry.file_type() else { continue; };
         if !file_type.is_file() { continue; }
         let name = entry.file_name().to_string_lossy().to_string();
-        let is_evidence = (name.starts_with("photo-") && name.ends_with(".jpg")) ||
-            (name.starts_with("video-") && name.ends_with(".mp4"));
+        let is_evidence = (name.starts_with("photo-") && name.ends_with(".jpg.lwenc")) ||
+            (name.starts_with("video-") && name.ends_with(".mp4.lwenc"));
         if !is_evidence { continue; }
         if let Ok(metadata) = entry.metadata() {
             files.push(EvidenceFile { name, size: metadata.len() });
