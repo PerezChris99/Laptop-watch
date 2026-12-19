@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {generateKeyPairSync,sign as signEd,verify as verifyEd,createPublicKey} from 'node:crypto';
-import {verifySignedLease,validateLicenseClaims,LicenseUnavailable} from '../src/licensing/claims.js';
+import {verifySignedLease,validateLicenseClaims,LicenseUnavailable,validateCustomerPortalUrl} from '../src/licensing/claims.js';
 const account='11111111-1111-4111-8111-111111111111';
 const device='22222222-2222-4222-8222-222222222222',now=1784210000;
 const kp=generateKeyPairSync('ed25519'),pub=kp.publicKey.export({type:'spki',format:'der'}).subarray(-32);
@@ -22,4 +22,19 @@ test('verifies the pinned issuer, device and bounded claims',()=>{
  assert.throws(()=>verifySignedLease(seal(claims()),b64(Buffer.alloc(32)),account,device,adapters,now),LicenseUnavailable);
  assert.throws(()=>verifySignedLease(seal(claims())+'x',b64(pub),account,device,adapters,now),LicenseUnavailable);
  assert.throws(()=>validateLicenseClaims(claims(),account,device,now+3590),LicenseUnavailable);
+});
+
+test('customer portal URLs are limited to the official Paddle hostnames',()=>{
+ assert.equal(validateCustomerPortalUrl('https://customer-portal.paddle.com/session?token=x'),
+  'https://customer-portal.paddle.com/session?token=x');
+ assert.equal(validateCustomerPortalUrl('https://sandbox-customer-portal.paddle.com/session?token=x'),
+  'https://sandbox-customer-portal.paddle.com/session?token=x');
+ for (const value of [
+  'http://customer-portal.paddle.com/session?token=x',
+  'https://attacker.example/session?token=x',
+  'https://customer-portal.paddle.com.evil.example/session?token=x',
+  'https://user@customer-portal.paddle.com/session?token=x',
+  'https://customer-portal.paddle.com/session#token=x',
+  'https://customer-portal.paddle.com/session',
+ ]) assert.throws(()=>validateCustomerPortalUrl(value),LicenseUnavailable);
 });

@@ -216,7 +216,7 @@ def decrypt_to_temp(source_path: Path, *, kind: str, evidence_id: str,
             prefix = header[len(MAGIC):]
             while True:
                 record_length = int.from_bytes(_read_exact(source, 4), "big")
-                nonce = prefix + counter.to_bytes(4, "big")
+                nonce = _nonce(prefix, counter)
                 if record_length == 0:
                     final_tag = _read_exact(source, TAG_BYTES)
                     try:

@@ -6,12 +6,14 @@ import { toByteArray } from 'base64-js';
 import { b64url, secureRandom16, publicKey, sign, verify } from '../crypto/protocol.js';
 import { getPreference, setPreference } from '../storage/db.js';
 import { normalizedRelayUrl } from '../net/signedRelay.js';
-import { verifySignedLease, LicenseUnavailable } from './claims.js';
+import { verifySignedLease, LicenseUnavailable, validateCustomerPortalUrl } from './claims.js';
 import { TRUSTED_ISSUER_PUBLIC_KEY_B64URL } from './trust.js';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const PRICE=/^pri_[a-z0-9]{26}$/;
 export const normalizeBillingUrl=normalizedRelayUrl;
+
+
 function decode(value) {
   if (typeof value!=='string' || value.length>6144 || !/^[A-Za-z0-9_-]+$/.test(value))
     throw new LicenseUnavailable('Invalid base64url');
@@ -110,4 +112,12 @@ export async function forgetCommercialLicense() {
   await setPreference('commercial_signed_lease','');
   await setPreference('commercial_account','');
   await setPreference('commercial_billing_host','');
+}
+
+
+/** Request a fresh provider-hosted portal for invoices, payment methods and cancellation. */
+export async function customerPortalUrl(paired,accountId,billingUrl) {
+  const response=await post(
+    billingUrl,'/v1/billing/portal',proof(paired,accountId,'PORTAL'));
+  return validateCustomerPortalUrl(response.url);
 }
