@@ -596,7 +596,7 @@ fn start_companion(
                     *error = Some("Gateway restarted more than five times in 60 seconds. Manual restart required.".into());
                 }
                 break;
-            }
+            };
             tokio::time::sleep(wait).await;
             if state.4.load(Ordering::SeqCst) ||
                 state.5.load(Ordering::SeqCst) != generation { break; }

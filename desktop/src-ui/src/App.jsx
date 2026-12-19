@@ -68,15 +68,15 @@ export default function App () {
       setIncidents(state.incidents); setEvidence(files)
       setProtecting(health.running)
       if (health.last_error) setError(health.last_error)
-    } catch (e) { /* transient startup or sidecar process state; never fake data */ }
+    } catch (error) { void error; }
   }, [])
 
   useEffect(() => {
     let active = true
-    invoke('initialize_companion').then(async (identity) => {
+    invoke('initialize_companion').then(async () => {
       if (!active) return
       setReady(true)
-      try { setLanIP(await invoke('suggest_lan_ip')) } catch (_) {}
+      try { setLanIP(await invoke('suggest_lan_ip')) } catch (error) { void error; }
       try {
         const enabled = await isEnabled()
         setAutostart(enabled)
@@ -88,7 +88,7 @@ export default function App () {
             catch (err) { setError('Auto-launch could not start the signed gateway: ' + formatError(err)) }
           }
         }
-      } catch (_) { /* no automatic launch without explicit prior OS autostart opt-in */ }
+      } catch (error) { void error; }
       refresh()
     }).catch(e => { if (active) setError(formatError(e)) })
     const id = setInterval(() => { if (active) refresh() }, 6000)
@@ -354,7 +354,7 @@ export default function App () {
           </div>
           <div className="panel">
             <h3>Purchase or manage</h3>
-            <p>Only a verified Paddle payment and signed subscription event can activate paid features. Checkout and payment-method management open the provider's secure browser pages.</p>
+            <p>Only a verified Paddle payment and signed subscription event can activate paid features. Checkout and payment-method management open the provider&apos;s secure browser pages.</p>
             <label htmlFor="billingPrice">Approved Paddle plan price identifier</label>
             <input id="billingPrice" value={billingPrice} onChange={e => setBillingPrice(e.target.value)}
               autoComplete="off" placeholder="pri_..." />
@@ -386,7 +386,7 @@ export default function App () {
               <input type="checkbox" checked={enableGpsd}
                 onChange={e => { setEnableGpsd(e.target.checked); if (!e.target.checked) setRelayUrl('') }}
                 aria-label="Opt in to GPS hardware polling" /></label>
-            <label htmlFor="ownerRelay">Owner's HTTPS relay domain (optional)</label>
+            <label htmlFor="ownerRelay">Owner&apos;s HTTPS relay domain (optional)</label>
             <input id="ownerRelay" value={relayUrl}
               disabled={!enableGpsd || protecting}
               placeholder="https://relay.yourdomain.com"
