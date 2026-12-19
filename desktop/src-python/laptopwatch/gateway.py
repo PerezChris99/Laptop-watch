@@ -14,6 +14,7 @@ from typing import Protocol
 
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import JSONResponse, Response, FileResponse
+from starlette.background import BackgroundTask
 from pydantic import BaseModel, ConfigDict
 
 from .audit import SignedAuditLog
@@ -435,6 +436,8 @@ def create_app(state: GatewayState) -> FastAPI:
         if state.evidence is None:
             raise HTTPException(status_code=503, detail="Evidence store not configured")
         records = await asyncio.to_thread(state.evidence.list_evidence, limit=100)
+        state.audit.append("evidence_access", request.state.paired_device, result="success",
+                           metadata={"operation": "list", "item_count": str(len(records))})
         return {"items": records, "limit": 100}
 
     @app.get("/api/evidence/{kind}/{evidence_id}")
@@ -445,17 +448,23 @@ def create_app(state: GatewayState) -> FastAPI:
         # allowlist also prevents any traversal or user-chosen filesystem path.
         if kind not in {"photo", "video"} or re.fullmatch(r"[0-9a-f]{32}", evidence_id) is None:
             raise HTTPException(status_code=404, detail="Evidence not found")
-        suffix = "jpg" if kind == "photo" else "mp4"
-        filename = f"{kind}-{evidence_id}.{suffix}"
-        path = state.evidence.directory / filename
-        if not path.is_file() or path.is_symlink():
-            raise HTTPException(status_code=404, detail="Evidence not found")
+        filename = f"{kind}-{evidence_id}.{'jpg' if kind == 'photo' else 'mp4'}"
+        try:
+            plaintext_path = await asyncio.to_thread(
+                state.evidence.materialize_decrypted, kind, evidence_id
+            )
+        except CaptureUnavailable:
+            raise HTTPException(status_code=404, detail="Evidence not found or failed authentication")
+        state.audit.append("evidence_access", request.state.paired_device, result="success",
+                           metadata={"operation": "download_authorized",
+                                     "evidence_id": evidence_id, "kind": kind})
         return FileResponse(
-            path,
+            plaintext_path,
             media_type="image/jpeg" if kind == "photo" else "video/mp4",
             filename=filename,
             content_disposition_type="attachment",
             headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+            background=BackgroundTask(plaintext_path.unlink, missing_ok=True),
         )
 
     @app.get("/api/location/last-seen")

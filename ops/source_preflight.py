@@ -303,6 +303,43 @@ def design_and_python() -> None:
     require_file("desktop/src-python/laptopwatch/licensing.py", (
         "verify_license", "LicenseGate", "TRUSTED_ISSUER_PUBLIC_KEY_B64URL",
     ))
+    require_file("desktop/src-python/laptopwatch/identity.py", (
+        "AESGCM", "_master_key", "keyring.get_keyring()",
+        "keyring.backends.SecretService", "keyring.backends.Windows",
+        "keyring.backends.macOS", "audit_key.lwkey", "tls_key.lwkey",
+        "create_tls_runtime_file",
+    ))
+    require_file("desktop/src-python/laptopwatch/cli.py", (
+        "create_tls_runtime_file", "ssl_keyfile=str(tls_runtime_file)",
+        "tls_runtime_file.unlink(missing_ok=True)",
+    ))
+    require_file("desktop/src-python/tests/test_identity.py", (
+        "test_legacy_pem_identity_migrates_without_changing_public_identity",
+        "test_private_key_envelope_rejects_tampering",
+        "test_identity_fails_closed_if_native_keyring_is_unavailable",
+    ))
+    require_file("desktop/src-python/laptopwatch/evidence_crypto.py", (
+        "AESGCM", "LWEV1", "PREFIX_BYTES = 12", "_nonce", "encrypt_stream", "decrypt_to_temp",
+        "encrypted_size", "CHUNK_BYTES", "EvidenceCryptoError",
+    ))
+    require_file("desktop/src-python/laptopwatch/evidence.py", (
+        "get_evidence_key", "materialize_decrypted", "encrypt_file",
+        "_migrate_legacy_plaintext_evidence", "_recover_interrupted_recordings",
+        "encrypted_size(self.max_file_bytes)", "photo-{clip_id}.jpg.lwenc",
+        "video-{evidence_id}.mp4.lwenc", "Evidence directory must not be a symlink",
+    ))
+    require_file("desktop/src-python/tests/test_evidence_crypto.py", (
+        "test_multichunk_round_trip_and_size_accounting",
+        "test_corrupt_chunk_and_wrong_identity_fail_authentication",
+        "test_truncation_and_trailing_data_fail_closed",
+    ))
+    require_file("desktop/src-python/tests/test_evidence_lifecycle.py", (
+        "test_legacy_plaintext_photos_and_videos_are_migrated_on_open",
+        "test_interrupted_recording_is_encrypted_on_next_open",
+    ))
+    require_file("desktop/src-python/pyproject.toml", (
+        "keyring>=25.7,<26", "secretstorage>=3.2,<4",
+    ))
     require_file("services/billing/laptopwatch_billing/public/checkout.html", ("checkout.js", "LaptopWatch",))
     require_file("services/billing/laptopwatch_billing/public/checkout.js", (
         "Paddle.Checkout.open", "history.replaceState", "checkout-validation",

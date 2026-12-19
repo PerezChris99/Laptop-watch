@@ -48,7 +48,10 @@ reactivate a canceled subscription. Missing information is fail-closed.
 2. Set environment values from `.env.example` using a secret manager. Enforce
    TLS 1.2+ at a trusted proxy, accept webhook POSTs only at `/webhooks/paddle`,
    rate-limit and network-restrict `/v1/admin/*`; NEVER expose the operator
-   bearer in a browser or mobile app.
+   bearer in a browser or mobile app. Set `LW_TRUSTED_PROXY_IPS` to the exact
+   reverse-proxy source IP address(es); do not use `*`. The billing service
+   listens on loopback and only trusts forwarded client addresses from those
+   configured proxy peers.
 3. Generate the Ed25519 issuer key offline and protect its private bytes:
    `python -c "from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey; from cryptography.hazmat.primitives import serialization; k=Ed25519PrivateKey.generate(); print(k.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption()).decode())"`
    Do **not** print that key on shared machines; deploy through secret storage.

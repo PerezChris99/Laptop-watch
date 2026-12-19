@@ -7,6 +7,7 @@ Operator provisioning is intentionally separate from public self-service auth.
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 import base64
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -33,6 +34,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .cancellation import cancel_subscription_immediately
 
 MAX_WEBHOOK = 262_144
+MAX_API_BODY = 16_384
 WEBHOOK_SKEW = 300
 LEASE_SECONDS = 3600
 STATUS = frozenset({'active', 'trialing', 'past_due', 'paused', 'canceled'})
@@ -41,6 +43,126 @@ SUB_EVENTS = frozenset('subscription.' + s for s in (
 _B64 = re.compile(r'^[A-Za-z0-9_-]+$')
 _HEX = re.compile(r'^[0-9a-f]{64}$')
 
+
+
+
+class RequestRateLimiter:
+    """Bounded per-process source-IP limiter for the single-instance billing API."""
+
+    def __init__(self, *, maximum: int = 120, window_seconds: int = 60,
+                 max_sources: int = 4096):
+        if (type(maximum) is not int or maximum < 1 or
+                type(window_seconds) is not int or window_seconds < 1 or
+                type(max_sources) is not int or max_sources < 1):
+            raise ValueError("Invalid rate-limit configuration")
+        self.maximum = maximum
+        self.window_seconds = window_seconds
+        self.max_sources = max_sources
+        self._requests: dict[str, deque[float]] = {}
+        self._lock = threading.Lock()
+
+    def allow(self, source: str, now: float) -> bool:
+        if not isinstance(source, str) or not source or len(source) > 128:
+            source = "unknown"
+        with self._lock:
+            requests = self._requests.get(source)
+            if requests is None:
+                if len(self._requests) >= self.max_sources:
+                    oldest = min(self._requests, key=lambda item: (
+                        self._requests[item][-1] if self._requests[item] else float("-inf")))
+                    self._requests.pop(oldest, None)
+                requests = deque()
+                self._requests[source] = requests
+            cutoff = now - self.window_seconds
+            while requests and requests[0] <= cutoff:
+                requests.popleft()
+            if len(requests) >= self.maximum:
+                return False
+            requests.append(now)
+            return True
+
+
+class BillingRequestGuard:
+    """Pure-ASGI body/rate guard; buffers only up to the configured hard limit."""
+
+    def __init__(self, app, *, api_limiter: RequestRateLimiter,
+                 webhook_limiter: RequestRateLimiter):
+        self.app = app
+        self.api_limiter = api_limiter
+        self.webhook_limiter = webhook_limiter
+
+    async def _reject(self, send, status: int, message: str, *, retry_after: bool = False):
+        body = json.dumps({"error": message}, separators=(",", ":")).encode("utf-8")
+        headers = [
+            (b"content-type", b"application/json"),
+            (b"content-length", str(len(body)).encode("ascii")),
+            (b"cache-control", b"no-store"),
+            (b"x-content-type-options", b"nosniff"),
+        ]
+        if retry_after:
+            headers.append((b"retry-after", b"60"))
+        await send({"type": "http.response.start", "status": status, "headers": headers})
+        await send({"type": "http.response.body", "body": body})
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+
+        path = scope.get("path", "")
+        source = "unknown"
+        client = scope.get("client")
+        if isinstance(client, (tuple, list)) and client:
+            source = str(client[0])
+        limiter = self.webhook_limiter if path == "/webhooks/paddle" else self.api_limiter
+        if not limiter.allow(source, time.monotonic()):
+            await self._reject(send, 429, "Rate limit exceeded", retry_after=True)
+            return
+
+        method = scope.get("method", "GET").upper()
+        if method not in {"POST", "PUT", "PATCH"}:
+            await self.app(scope, receive, send)
+            return
+
+        limit = MAX_WEBHOOK if path == "/webhooks/paddle" else MAX_API_BODY
+        lengths = [value for key, value in scope.get("headers", [])
+                   if key.lower() == b"content-length"]
+        if len(lengths) > 1:
+            await self._reject(send, 400, "Invalid request size")
+            return
+        if lengths:
+            declared = lengths[0]
+            if not declared or not declared.isdigit():
+                await self._reject(send, 400, "Invalid request size")
+                return
+            if int(declared) > limit:
+                await self._reject(send, 413, "Request body too large")
+                return
+
+        body = bytearray()
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            if message["type"] != "http.request":
+                continue
+            body.extend(message.get("body", b""))
+            if len(body) > limit:
+                await self._reject(send, 413, "Request body too large")
+                return
+            if not message.get("more_body", False):
+                break
+
+        replayed = False
+
+        async def replay_receive():
+            nonlocal replayed
+            if not replayed:
+                replayed = True
+                return {"type": "http.request", "body": bytes(body), "more_body": False}
+            return await receive()
+
+        await self.app(scope, replay_receive, send)
 
 def enc(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b'=').decode('ascii')
@@ -294,7 +416,7 @@ class Store:
         with self.tx() as db:
             if self.is_closed(account_id):
                 raise ValueError('closed account')
-            db.execute('INSERT INTO devices(id,account_id,public_key) VALUES (?,?,?)'
+            db.execute('INSERT INTO devices(id,account_id,public_key) VALUES (?,?,?)',
                        (strict_uuid(device_id), strict_uuid(account_id), public_key))
 
     def revoke_device(self, account_id: str, device_id: str):
@@ -585,6 +707,12 @@ def create_app(*, db_path: str, webhook_secret: str, checkout_secret: str,
     store = Store(db_path)
     app = FastAPI(title='LaptopWatch Billing (operator-provisioned)', docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store = store
+    api_limiter = RequestRateLimiter(maximum=120, window_seconds=60)
+    webhook_limiter = RequestRateLimiter(maximum=600, window_seconds=60)
+    app.state.request_limiter = api_limiter
+    app.state.webhook_request_limiter = webhook_limiter
+    app.add_middleware(BillingRequestGuard, api_limiter=api_limiter,
+                       webhook_limiter=webhook_limiter)
     app.state.verify_public_key = enc(signing_key.public_key().public_bytes(
         encoding=serialization.Encoding.Raw, format=serialization.PublicFormat.Raw))
 
@@ -924,8 +1052,16 @@ def from_env():
 
 def main():
     import uvicorn
-    uvicorn.run(from_env(), host='127.0.0.1', port=int(os.environ.get('LW_BILLING_PORT', '8899')),
-                proxy_headers=False)
+    trusted_proxies = os.environ.get('LW_TRUSTED_PROXY_IPS', '127.0.0.1').strip()
+    if not trusted_proxies or '*' in trusted_proxies:
+        raise RuntimeError('LW_TRUSTED_PROXY_IPS must identify explicit trusted proxy IPs')
+    uvicorn.run(
+        from_env(),
+        host='127.0.0.1',
+        port=int(os.environ.get('LW_BILLING_PORT', '8899')),
+        proxy_headers=True,
+        forwarded_allow_ips=trusted_proxies,
+    )
 
 
 if __name__ == '__main__':

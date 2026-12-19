@@ -22,7 +22,7 @@ from .tracking import GpsdReceiver, LastSeenStore, TrackingService, LocationPoll
 from .controller import NativeController
 from .gateway import GatewayState, create_app
 from .owner_health import create_owner_health_app
-from .identity import initialize_identity, get_audit_key
+from .identity import initialize_identity, get_audit_key, create_tls_runtime_file
 from .pairing import PairingCoordinator
 from .discovery import LaptopWatchAdvertiser
 from .remote_location import SignedLocationSender, RemoteLocationPoller
@@ -60,6 +60,9 @@ def main(argv: list[str] | None = None) -> int:
     billing.add_argument('--confirm-account-id', default=None, help='must exactly match account UUID (close)')
     sub.add_parser('incidents', help='list recent verified person incidents')
     sub.add_parser('clear-incidents', help='delete local incident metadata (not media)')
+    purge = sub.add_parser('purge-evidence', help='owner-only purge of evidence older than a chosen age')
+    purge.add_argument('--retention-days', type=int, required=True,
+                       help='delete evidence older than this many days (1..3650)')
 
     pair = sub.add_parser('pair', help='local, physical approval only')
     pair.add_argument('--device-id', required=True)
@@ -164,6 +167,22 @@ def main(argv: list[str] | None = None) -> int:
                     print(json.dumps({'deleted':store.clear()}))
             finally:
                 store.close()
+            return 0
+        if args.command == 'purge-evidence':
+            if not 1 <= args.retention_days <= 3650:
+                parser.error('--retention-days must be between 1 and 3650')
+            recorder = EvidenceRecorder(state_dir / 'evidence')
+            removed = recorder.purge_expired(retention_days=args.retention_days)
+            SignedAuditLog(state_dir / 'audit.jsonl', get_audit_key(state_dir)).append(
+                'evidence_purge', 'local_owner', result='success', metadata={
+                    'retention_days': str(args.retention_days),
+                    'files_removed': str(removed),
+                })
+            print(json.dumps({
+                'retention_days': args.retention_days,
+                'files_removed': removed,
+                'secure_erasure': False,
+            }))
             return 0
         if args.command == 'pair':
             try:
@@ -382,7 +401,7 @@ def main(argv: list[str] | None = None) -> int:
                 if re.fullmatch(r'[a-f0-9]{64}', owner_bearer) is None:
                     parser.error('Invalid owner health token')
                 import uvicorn
-                owner_app = create_owner_health_app(owner_bearer)
+                owner_app = create_owner_health_app(owner_bearer, evidence=evidence, audit=audit)
                 owner_server = uvicorn.Server(uvicorn.Config(
                     owner_app, host='127.0.0.1', port=args.owner_health_port,
                     log_level='error', access_log=False, server_header=False,
@@ -398,12 +417,14 @@ def main(argv: list[str] | None = None) -> int:
                     owner_server.should_exit = True
                     owner_thread.join(timeout=1)
                     parser.error('Owner health listener failed to bind; gateway denied')
+            tls_runtime_file = create_tls_runtime_file(state_dir)
             try:
                 run(app, host=host, port=args.port,
-                    ssl_keyfile=str(state_dir / 'tls_key.pem'),
+                    ssl_keyfile=str(tls_runtime_file),
                     ssl_certfile=str(state_dir / 'tls_cert.pem'),
                     access_log=False, proxy_headers=False, server_header=False)
             finally:
+                tls_runtime_file.unlink(missing_ok=True)
                 if owner_server is not None:
                     owner_server.should_exit = True
                     if owner_thread is not None:

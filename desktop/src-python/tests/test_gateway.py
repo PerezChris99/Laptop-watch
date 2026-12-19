@@ -1,4 +1,6 @@
 from pathlib import Path
+import os
+import tempfile
 import time
 import uuid
 
@@ -128,23 +130,26 @@ def test_invalid_arm_payload_rejected(gateway):
 
 def test_signed_photo_mp4_download_and_disarm(gateway, tmp_path):
     """Gateway is safe by default; a paired identity may capture only after arming."""
-    from laptopwatch.evidence import VideoResult
+    from laptopwatch.evidence import CaptureUnavailable, VideoResult
+
     client, identity, key, ctrl, reg, state = gateway
 
     class FakeEvidence:
         max_duration_seconds = 180.0
+
         def __init__(self):
             self.directory = tmp_path
             self.recording = False
+            self.media = {}
 
         def snapshot(self):
-            return b'\\xff\\xd8\\xff\\xd9'
+            return b'\xff\xd8\xff\xd9'
 
         def take_photo(self):
             evidence_id = 'a' * 32
-            filename = f'photo-{evidence_id}.jpg'
-            (self.directory / filename).write_bytes(self.snapshot())
-            return {'id': evidence_id, 'kind': 'photo', 'filename': filename, 'size_bytes': 4}
+            filename = f'photo-{evidence_id}.jpg.lwenc'
+            self.media[('photo', evidence_id)] = self.snapshot()
+            return {'id': evidence_id, 'kind': 'photo', 'filename': filename, 'size_bytes': 64}
 
         def start_recording(self):
             self.recording = True
@@ -153,9 +158,22 @@ def test_signed_photo_mp4_download_and_disarm(gateway, tmp_path):
         def stop_recording(self):
             assert self.recording
             self.recording = False
-            filename = 'video-' + 'b' * 32 + '.mp4'
-            (self.directory / filename).write_bytes(b'test-video')
-            return VideoResult('b' * 32, 3, 10, filename)
+            evidence_id = 'b' * 32
+            filename = f'video-{evidence_id}.mp4.lwenc'
+            self.media[('video', evidence_id)] = b'test-video'
+            return VideoResult(evidence_id, 3, 64, filename)
+
+        def materialize_decrypted(self, kind, evidence_id):
+            data = self.media.get((kind, evidence_id))
+            if data is None:
+                raise CaptureUnavailable('Evidence not found')
+            fd, name = tempfile.mkstemp(suffix='.jpg' if kind == 'photo' else '.mp4')
+            path = Path(name)
+            with os.fdopen(fd, 'wb') as output:
+                output.write(data)
+                output.flush()
+                os.fsync(output.fileno())
+            return path
 
         def stop_if_recording(self):
             self.recording = False
@@ -170,15 +188,26 @@ def test_signed_photo_mp4_download_and_disarm(gateway, tmp_path):
     assert photo.json()['kind'] == 'photo'
     img = signed(client, identity, key, 'GET', '/api/evidence/photo/' + 'a' * 32)
     assert img.status_code == 200
-    assert img.content == b'\\xff\\xd8\\xff\\xd9'
+    assert img.content == b'\xff\xd8\xff\xd9'
     assert signed(client, identity, key, 'POST', '/api/camera/record/start').status_code == 200
     clip = signed(client, identity, key, 'POST', '/api/camera/record/stop')
     assert clip.status_code == 200
     assert clip.json()['frames'] == 3
     mp4 = signed(client, identity, key, 'GET', '/api/evidence/video/' + 'b' * 32)
     assert mp4.status_code == 200 and mp4.content == b'test-video'
+    SignedAuditLog.verify(state.audit.path, state.audit.private_key.public_key())
+    audit_events = [__import__('json').loads(line)['event']
+                    for line in Path(state.audit.path).read_text().splitlines()]
+    downloads = [event['metadata'] for event in audit_events
+                 if event['action'] == 'evidence_access' and
+                 event['metadata'].get('operation') == 'download_authorized']
+    assert downloads == [
+        {'operation': 'download_authorized', 'evidence_id': 'a' * 32, 'kind': 'photo'},
+        {'operation': 'download_authorized', 'evidence_id': 'b' * 32, 'kind': 'video'},
+    ]
     assert signed(client, identity, key, 'POST', '/api/config/armed', b'{"armed":false}').status_code == 200
     assert signed(client, identity, key, 'POST', '/api/camera/photo').status_code == 409
+
 
 
 def test_location_returns_only_a_stored_real_fix(gateway, tmp_path):
@@ -213,6 +242,11 @@ def test_evidence_inventory_requires_auth_and_returns_real_metadata(gateway, tmp
     assert items[0]['kind'] == 'photo'
     assert items[0]['id'] == photo['id']
     assert items[0]['size_bytes'] == photo['size_bytes']
+    SignedAuditLog.verify(state.audit.path, state.audit.private_key.public_key())
+    audit_rows = [__import__('json').loads(line)['event']
+                  for line in Path(state.audit.path).read_text().splitlines()]
+    access = [row for row in audit_rows if row['action'] == 'evidence_access']
+    assert access[-1]['metadata'] == {'operation': 'list', 'item_count': '1'}
     registry.revoke(identity)
     assert signed(client, identity, key, 'GET', '/api/evidence/list').status_code == 401
 

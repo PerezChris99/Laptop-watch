@@ -33,6 +33,19 @@ Webcam/video frames; microphone/audio; laptop OS lock authority; paired public k
 - **Audit tampering:** append-only records with chained hash and MAC/signature, fsync, external export checkpoint. Hash chain alone is not proof against rewriting by privileged local users.
 - **Unsafe capture:** camera access only while armed/explicit session active; release on disarm and OS privacy indicators never bypassed.
 
+## Desktop private key storage
+
+The current source wraps the desktop audit and TLS private keys using
+AES-256-GCM, with the wrapping key stored in a native OS credential store.
+Supported backends are Windows Credential Locker, macOS Keychain, and Linux
+Freedesktop Secret Service. The implementation deliberately fails closed if the
+native backend is unavailable. A short-lived TLS key file is still required
+by the current Uvicorn SSL loader during gateway runtime and is removed on
+normal shutdown. This is not equivalent to keeping the key entirely in memory.
+It also does not protect against malware or an administrator controlling the
+logged-in OS account. Native builds, backend access-control behaviour,
+migration, key loss and crash cleanup need platform-specific tests.
+
 ## Explicit non-goals / residual risks
 
 Not protected against physical theft, a compromised operating system/administrator, a modified kernel, malicious person with user login, malicious camera firmware, a compromised TURN/signaling server causing denial of service, or a user who deliberately records unlawfully. Full-disk encryption, OS passwords, updates and physical security remain user responsibilities. No cryptographic scheme makes stolen data recoverable if the only copy was on the stolen laptop.
@@ -72,6 +85,6 @@ The presence of this file does not attest that any threat has been mitigated.
 
 ## Additional evidence/location controls required (2026-11-14)
 
-The Python gateway now exposes signed JPEG, MP4 and last-seen APIs and stores files in user-specific local state directories. **No release approval is implied.** A signed request is necessary but not sufficient to mitigate abuse, local malware, compromised pairing or involuntary recordings. Before shipping, add hardware-backed key handling, explicit consent UI, local data encryption, configurable retention/deletion, audit events on evidence access, disk usage quotas, media upload limits, and Android/desktop account revocation.
+The Python gateway now exposes signed JPEG, MP4 and last-seen APIs and stores files in user-specific local state directories. **No release approval is implied.** A signed request is necessary but not sufficient to mitigate abuse, local malware, compromised pairing or involuntary recordings. Desktop audit/TLS private keys are now wrapped with AES-256-GCM under an OS credential-store key. Desktop JPEG/MP4 evidence is encrypted in authenticated chunks before it is published in the vault; signed downloads authenticate the entire file before returning a private temporary copy. Legacy plaintext media is migrated on startup. The temporary MP4 encoder output and decrypted response copy still exist briefly in owner-private directories and are not encrypted during that temporary operation. The new implementation is source-integrated only; native keyring, migration, recovery, tamper, crash and device acceptance still require execution.
 
 Location history is sensitive: never send it to an arbitrary URL or default telemetry endpoint, and never claim a fix without a real source and timestamp. The offline queue has no deployed remote sink; user-provided relay endpoints must enforce TLS pinning, signed device messages, encrypted storage, authorization and receipt replay protection. The design does not defend against an attacker who wipes the disk or turns the machine fully off.

@@ -12,7 +12,7 @@ from cryptography.hazmat.primitives import serialization
 from fastapi.testclient import TestClient
 import pytest
 
-from laptopwatch_billing.app import create_app, dec, enc, verify_license, verify_paddle
+from laptopwatch_billing.app import RequestRateLimiter, create_app, dec, enc, verify_license, verify_paddle
 
 CLOCK = 1784200000
 PRICE_PRO = 'pri_' + 'p' * 26
@@ -395,3 +395,47 @@ def test_checkout_ticket_requires_live_validation_and_single_subscription_bindin
     other = subscription(custom)
     other['id'] = 'sub_'+'o'*26
     assert webhook(api, other).status_code == 422
+
+
+def test_billing_request_limiter_is_bounded_and_expires_old_hits():
+    limiter = RequestRateLimiter(maximum=2, window_seconds=10, max_sources=2)
+    assert limiter.allow('192.0.2.1', 100.0)
+    assert limiter.allow('192.0.2.1', 101.0)
+    assert not limiter.allow('192.0.2.1', 102.0)
+    assert limiter.allow('192.0.2.1', 111.0)
+    assert limiter.allow('192.0.2.2', 111.0)
+    # A new source evicts an old bucket rather than allowing unbounded key growth.
+    assert limiter.allow('192.0.2.3', 112.0)
+    assert len(limiter._requests) <= 2
+
+
+def test_billing_api_rejects_oversized_json_before_route_handling(client):
+    api, *_ = client
+    response = api.post('/v1/accounts/enroll', content=b'x' * (16_384 + 1),
+                        headers={'Content-Type': 'application/json'})
+    assert response.status_code == 413
+
+
+def test_billing_asgi_guard_replays_bounded_body_and_enforces_api_rate_limit(client):
+    api, app, account, *_ = client
+    # Small bodies still reach the route and preserve its normal authorization response.
+    first = api.post('/v1/admin/accounts', json={'account_id': account})
+    assert first.status_code == 401
+    # Limit is enforced before route handlers for subsequent requests from this peer.
+    app.state.request_limiter.maximum = 1
+    second = api.post('/v1/admin/accounts', json={'account_id': account})
+    assert second.status_code == 429
+    assert second.headers['cache-control'] == 'no-store'
+    assert second.headers['retry-after'] == '60'
+
+
+def test_paddle_webhooks_have_an_independent_burst_bucket(client):
+    api, app, *_ = client
+    app.state.request_limiter.maximum = 1
+    # A public non-webhook API request consumes the public bucket only.
+    assert api.post('/v1/admin/accounts', json={'account_id': str(uuid.uuid4())}).status_code == 401
+    # Webhook calls use a distinct limiter and reach signature verification.
+    response = api.post('/webhooks/paddle', content=b'{}',
+                        headers={'Content-Type': 'application/json'})
+    assert response.status_code == 401
+    assert response.headers['cache-control'] == 'no-store'

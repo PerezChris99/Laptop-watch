@@ -1,6 +1,6 @@
 // @ts-check
-/** Version 1 app-private cache schema. Pairing seeds are NEVER placed here.
- * The file is unencrypted SQLite until explicitly configured with SQLCipher.
+/** Version 1 encrypted app-private cache schema. Pairing seeds are NEVER placed here.
+ * The database connection must be opened with the SQLCipher key held in OS Keychain.
  */
 export const LATEST_SCHEMA_VERSION = 1;
 

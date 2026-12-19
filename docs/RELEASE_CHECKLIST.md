@@ -26,7 +26,9 @@
 - [ ] Licensed verified person model, real scenes, false positives, resource soak
 - [ ] Real Firebase project and FCM alert/refresh/offline/reboot delivery
 - [ ] Real GNSS receiver, cloud TLS, encrypted backup and recovery simulation
-- [ ] OS keystore hardening, identity rotation, media deletion, forensic review
+- [x] Source: desktop audit/TLS private-key wrapping through the native OS credential store
+- [x] Source: authenticated chunked AES-GCM desktop evidence vault and legacy-media migration
+- [ ] Execute supported-OS keyring, encrypted-evidence, rotation, deletion and forensic acceptance
 - [ ] Secure media WAN/ICE/TURN and user-accessible key revocation verified
 - [x] Proprietary LICENSE for original source (not permission to commercially distribute)
 - [x] Isolated Paddle payment/subscription/adjustment/backend tests (21 passed locally)

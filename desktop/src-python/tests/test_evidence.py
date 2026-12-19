@@ -56,8 +56,15 @@ class MockCV:
 def test_photo_persists_real_jpeg_and_releases_camera(tmp_path):
     cv=MockCV(); recorder=EvidenceRecorder(tmp_path,cv2_module=cv)
     result=recorder.take_photo()
-    assert result['size_bytes']==4
-    assert (tmp_path/result['filename']).read_bytes() == b'\xff\xd8\xff\xd9'
+    assert result['size_bytes'] > 4
+    vault_file = tmp_path / result['filename']
+    assert vault_file.is_file()
+    assert b'\xff\xd8' not in vault_file.read_bytes()
+    plain = recorder.materialize_decrypted('photo', result['id'])
+    try:
+        assert plain.read_bytes() == b'\xff\xd8\xff\xd9'
+    finally:
+        plain.unlink(missing_ok=True)
     assert cv.cameras[-1].released
 
 
@@ -70,7 +77,14 @@ def test_record_video_and_release_hardware(tmp_path):
     assert result.id==id_
     assert result.frames>=1
     assert result.file_bytes>0
-    assert (tmp_path/result.relative_file).exists()
+    encrypted = tmp_path / result.relative_file
+    assert encrypted.exists()
+    assert b'encoded-frame-1' not in encrypted.read_bytes()
+    plain = r.materialize_decrypted('video', result.id)
+    try:
+        assert plain.read_bytes().startswith(b'encoded-frame-1')
+    finally:
+        plain.unlink(missing_ok=True)
     assert cv.cameras[-1].released
     assert not r.recording
 
@@ -81,7 +95,9 @@ def test_no_camera_failure_has_no_evidence(tmp_path):
     with pytest.raises(CaptureUnavailable):r.take_photo()
     with pytest.raises(CaptureUnavailable):r.start_recording()
     assert all(c.released for c in cv.cameras)
-    assert list(tmp_path.iterdir())==[]
+    assert list(tmp_path.glob("photo-*.jpg.lwenc")) == []
+    assert list(tmp_path.rglob("video-*.recording.mp4")) == []
+    assert list((tmp_path / ".decrypted").iterdir()) == []
 
 
 def test_no_mp4_encoder_fails_closed(tmp_path):
@@ -106,10 +122,10 @@ def test_bounded_local_evidence_inventory_excludes_unrelated_and_symlinks(tmp_pa
     vault = EvidenceRecorder(tmp_path)
     photo = vault.store_photo(b'\\xff\\xd8safe-jpeg\\xff\\xd9')
     for _ in range(104):
-        (tmp_path / ('photo-' + uuid4().hex + '.jpg')).write_bytes(b'\\xff\\xd8x\\xff\\xd9')
+        (tmp_path / ('photo-' + uuid4().hex + '.jpg.lwenc')).write_bytes(b'\\xff\\xd8x\\xff\\xd9')
     (tmp_path / 'private.txt').write_text('do not disclose', encoding='utf-8')
     try:
-        (tmp_path / ('photo-' + 'e' * 32 + '.jpg')).symlink_to(tmp_path / 'private.txt')
+        (tmp_path / ('photo-' + 'e' * 32 + '.jpg.lwenc')).symlink_to(tmp_path / 'private.txt')
     except (OSError, NotImplementedError):
         pass  # Windows without Developer Mode or symlink privileges.
     page = vault.list_evidence()

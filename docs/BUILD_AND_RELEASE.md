@@ -48,6 +48,56 @@ camera capture/disarm, JEPG and MP4 decode, encrypted location storage,
 tamper detection, TLS redirect refusal, remote report idempotency, role
 separation and owner deletion. A passing simulated test is not a device test.
 
+## Desktop private identity protection
+
+The desktop stores its long-lived audit-signing and TLS private keys as
+AES-256-GCM encrypted envelopes. The wrapping key is kept in a supported
+native credential store: Windows Credential Locker, macOS Keychain, or Linux
+Freedesktop Secret Service. The service fails closed when the supported native
+backend cannot be opened; it must never fall back to plaintext files or a
+third-party file-based keyring.
+
+Existing installations with the legacy `audit_key.pem` and `tls_key.pem`
+files are migrated after both encrypted envelopes have been written and
+successfully reopened. The old PEM files are then removed. Preserve the
+user's OS credential-store contents during device migration and restore:
+losing the wrapping-key entry makes encrypted identity keys unusable.
+
+Uvicorn currently needs a key file to initialize TLS, so the sidecar creates
+a short-lived owner-only temporary TLS key file while the gateway is running
+and removes it during normal shutdown. Abrupt process termination may leave
+that temporary file for manual cleanup. This does not make a running
+compromised OS safe.
+
+Python keyring backend requirements differ by platform. Linux Secret Service
+requires the `secretstorage` package and a working user session service. This
+release does not package the KWallet `dbus-python` bindings. A headless Linux installation without an unlocked native keyring
+must be treated as unsupported rather than silently downgraded.
+
+## Desktop evidence vault
+
+Newly captured desktop photos and completed recordings are stored as
+authenticated chunked AES-256-GCM vault objects. The evidence identifier and
+media kind are bound into each chunk's authentication data; a final
+authenticated terminator detects truncation. The signed phone download path
+decrypts only to a private temporary directory and returns the media only
+after the complete object authenticates. The temporary copy is deleted after
+the response and stale copies older than one hour are reaped on startup.
+
+Existing regular legacy JPEG/MP4 files are migrated in place at gateway
+initialization. The migration refuses symlinks, hard-linked files and
+oversized objects; it preserves the original until the encrypted replacement
+has been written and verified. If migration cannot complete, the gateway
+fails closed rather than silently presenting plaintext evidence as protected.
+
+The media encoder still writes a temporary MP4 in the owner-private
+`.pending` directory while a recording is active, and a response requires a
+temporary plaintext file during delivery. These temporary operations are
+not cryptographically encrypted while they are in progress. Filesystem
+permissions and the user's OS full-disk encryption remain relevant. This
+source implementation has not yet passed native-platform, crash, disk-full,
+or physical-device acceptance.
+
 ## 3. Android build and release gates
 
 After bootstrapping the standard Gradle wrapper or using Gradle 9.3.1:

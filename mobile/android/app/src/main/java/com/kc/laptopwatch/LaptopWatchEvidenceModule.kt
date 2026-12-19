@@ -92,13 +92,20 @@ class LaptopWatchEvidenceModule(private val app: ReactApplicationContext)
                     require(value.all { it.code in 32..126 })
                     builder.header(field, value)
                 }
-                val directory = File(app.filesDir, "evidence")
+                val directory = File(app.noBackupFilesDir, "evidence")
                 require(directory.isDirectory || directory.mkdirs()) { "Private storage not available" }
+                require(!directory.isSymbolicLink()) { "Unsafe evidence directory" }
+                val decrypted = File(directory, ".decrypted")
+                LaptopWatchEvidenceVault.prepare(decrypted)
                 val kind = match.groupValues[1]
                 val id = match.groupValues[2]
-                val file = File(directory, "$kind-$id.${if (kind == "photo") "jpg" else "mp4"}")
+                val extension = if (kind == "photo") "jpg" else "mp4"
+                val file = File(directory, "$kind-$id.$extension.lwenc")
                 val maximum = if (kind == "photo") 16L * 1024 * 1024 else 128L * 1024 * 1024
-                val tempFile = File(directory, ".pending-${UUID.randomUUID()}")
+                val pendingDirectory = File(directory, ".pending")
+                require(pendingDirectory.isDirectory || pendingDirectory.mkdirs())
+                require(!pendingDirectory.isSymbolicLink())
+                val tempFile = File(pendingDirectory, ".download-${UUID.randomUUID()}")
                 temp = tempFile
                 client.newCall(builder.get().build()).execute().use { response ->
                     require(response.code == 200) { "Desktop evidence unavailable" }
@@ -120,12 +127,13 @@ class LaptopWatchEvidenceModule(private val app: ReactApplicationContext)
                         }
                     }
                     require(length > 0) { "Evidence is empty" }
-                    // Never let a symlink redirect app-private file writes.
-                    require(!file.isSymbolicLink())
-                    Files.move(tempFile.toPath(), file.toPath(),
-                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                    if (!file.exists()) LaptopWatchEvidenceVault.encryptFile(tempFile, file, kind, id)
+                    require(file.isFile && !file.isSymbolicLink())
+                    tempFile.delete()
+                    val preview = LaptopWatchEvidenceVault.decryptToTemp(file, decrypted, kind, id)
                     val result = Arguments.createMap()
-                    result.putString("uri", "file://${file.absolutePath}")
+                    result.putString("uri", "file://${preview.absolutePath}")
+                    result.putString("vaultUri", "file://${file.absolutePath}")
                     result.putDouble("sizeBytes", length.toDouble())
                     result.putString("kind", kind)
                     result.putString("id", id)
@@ -135,6 +143,22 @@ class LaptopWatchEvidenceModule(private val app: ReactApplicationContext)
                 promise.reject("EVIDENCE_UNAVAILABLE", "Signed private evidence download failed")
             } finally {
                 temp?.delete()
+            }
+        }
+    }
+
+    @ReactMethod
+    fun openLocal(kind: String, id: String, promise: Promise) {
+        executor.execute {
+            try {
+                require(kind in setOf("photo", "video") && id.matches(Regex("[a-f0-9]{32}")))
+                val directory = File(app.noBackupFilesDir, "evidence")
+                val encrypted = File(directory, "$kind-$id.${if (kind == "photo") "jpg" else "mp4"}.lwenc")
+                val decrypted = File(directory, ".decrypted")
+                val preview = LaptopWatchEvidenceVault.decryptToTemp(encrypted, decrypted, kind, id)
+                promise.resolve("file://${preview.absolutePath}")
+            } catch (_: Exception) {
+                promise.reject("EVIDENCE_OPEN_FAILED", "Private encrypted evidence could not be opened")
             }
         }
     }
