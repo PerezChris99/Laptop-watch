@@ -165,8 +165,13 @@ def decrypt_to_temp(source_path: Path, *, kind: str, evidence_id: str,
         dir=output_dir,
     )
     temp_path = Path(temp_name)
-    if os.name == "posix":
-        os.fchmod(fd, 0o600)
+    try:
+        if os.name == "posix":
+            os.fchmod(fd, 0o600)
+    except Exception:
+        os.close(fd)
+        temp_path.unlink(missing_ok=True)
+        raise
     cipher = AESGCM(key)
     plaintext_size = 0
     counter = 0
