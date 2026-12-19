@@ -88,6 +88,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Select Xcode 26.3 for camera-kit AVFoundation APIs
+        run: |
+          sudo xcode-select --switch /Applications/Xcode_26.3.app
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
       - name: Install React Native dependencies
         working-directory: mobile
         run: npm install --no-audit --no-fund
