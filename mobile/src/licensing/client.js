@@ -12,6 +12,23 @@ import { TRUSTED_ISSUER_PUBLIC_KEY_B64URL } from './trust.js';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const PRICE=/^pri_[a-z0-9]{26}$/;
 export const normalizeBillingUrl=normalizedRelayUrl;
+
+/** The portal is an external Paddle-hosted session, never a seller-supplied URL. */
+export function validateCustomerPortalUrl(raw) {
+  if (typeof raw !== 'string' || raw.length > 4096) {
+    throw new LicenseUnavailable('Customer portal URL is invalid');
+  }
+  let url;
+  try { url = new URL(raw); }
+  catch (_) { throw new LicenseUnavailable('Customer portal URL is invalid'); }
+  const approved = new Set(['customer-portal.paddle.com','sandbox-customer-portal.paddle.com']);
+  if (url.protocol !== 'https:' || !approved.has(url.hostname) ||
+      url.username || url.password || url.hash ||
+      (url.port && url.port !== '443') || !url.search) {
+    throw new LicenseUnavailable('Customer portal destination is not trusted');
+  }
+  return url.toString();
+}
 function decode(value) {
   if (typeof value!=='string' || value.length>6144 || !/^[A-Za-z0-9_-]+$/.test(value))
     throw new LicenseUnavailable('Invalid base64url');
@@ -110,4 +127,12 @@ export async function forgetCommercialLicense() {
   await setPreference('commercial_signed_lease','');
   await setPreference('commercial_account','');
   await setPreference('commercial_billing_host','');
+}
+
+
+/** Request a fresh provider-hosted portal for invoices, payment methods and cancellation. */
+export async function customerPortalUrl(paired,accountId,billingUrl) {
+  const response=await post(
+    billingUrl,'/v1/billing/portal',proof(paired,accountId,'PORTAL'));
+  return validateCustomerPortalUrl(response.url);
 }

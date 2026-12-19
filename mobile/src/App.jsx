@@ -17,13 +17,13 @@ import { checkNotifications, RESULTS } from 'react-native-permissions';
 import { startLiveView } from './media/live.js';
 import { locationStatus } from './location/labels.js';
 import { cacheLastSeen, cacheEvidence, cacheAlerts, clearCachedAlerts, loadAlerts, recordPrivateEvidence, forgetPrivateEvidence, getPreference, setPreference, loadLastSeen, deleteDesktopCache } from './storage/db.js';
-import { ActivityIndicator, Alert, AppState, Pressable, ScrollView, StyleSheet, Text, TextInput, View, Image, Platform } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View, Image, Platform } from 'react-native';
 import { tokens } from './design/tokens.js';
 import { PaperCard, SectionHeader, StatusPill, PrimaryButton, SecondaryButton, DestructiveButton, ConsentNotice, Toast, EmptyState, LastSeenBadge, EvidenceThumb } from './components/Paper.jsx';
 import { loadIdentity, saveIdentity, clearIdentity } from './storage/identity.js';
 import { pinnedTransport } from './net/pinnedTransport.js';
 import { cachedCommercialLease, refreshCommercialLease, enrollCommercialDevice,
-  normalizeBillingUrl, forgetCommercialLicense, closeCommercialAccount } from './licensing/client.js';
+  normalizeBillingUrl, forgetCommercialLicense, closeCommercialAccount, customerPortalUrl } from './licensing/client.js';
 import { SignedClient } from './net/SignedClient.js';
 import { requestPairing, verifyApproval } from './pairing/pair.js';
 
@@ -793,6 +793,13 @@ export default function App() {
             const claims=await refreshCommercialLease(paired,accountId,billingHost);
             setPaidLease(claims);
             setNotice('A device-bound paid license has been cryptographically verified.');
+          })} />
+        <SecondaryButton title="Manage subscription, invoices & payment method"
+          disabled={!paired?.approved || !accountId || !billingHost || busy}
+          onPress={() => perform(async () => {
+            const target = await customerPortalUrl(paired, accountId, billingHost);
+            await Linking.openURL(target);
+            setNotice('Opened the verified Paddle customer portal. Any billing changes take effect only after signed merchant webhooks.');
           })} />
         <TextInput style={{ backgroundColor:c.surface,borderWidth:1,borderColor:c.hairline,
           borderRadius:8,color:c.ink,padding:12,marginVertical:8 }}

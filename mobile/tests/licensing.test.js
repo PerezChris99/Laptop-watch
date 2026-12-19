@@ -23,3 +23,19 @@ test('verifies the pinned issuer, device and bounded claims',()=>{
  assert.throws(()=>verifySignedLease(seal(claims())+'x',b64(pub),account,device,adapters,now),LicenseUnavailable);
  assert.throws(()=>validateLicenseClaims(claims(),account,device,now+3590),LicenseUnavailable);
 });
+
+import { validateCustomerPortalUrl } from '../src/licensing/client.js';
+test('customer portal URLs are limited to the official Paddle hostnames',()=>{
+ assert.equal(validateCustomerPortalUrl('https://customer-portal.paddle.com/session?token=x'),
+  'https://customer-portal.paddle.com/session?token=x');
+ assert.equal(validateCustomerPortalUrl('https://sandbox-customer-portal.paddle.com/session?token=x'),
+  'https://sandbox-customer-portal.paddle.com/session?token=x');
+ for (const value of [
+  'http://customer-portal.paddle.com/session?token=x',
+  'https://attacker.example/session?token=x',
+  'https://customer-portal.paddle.com.evil.example/session?token=x',
+  'https://user@customer-portal.paddle.com/session?token=x',
+  'https://customer-portal.paddle.com/session#token=x',
+  'https://customer-portal.paddle.com/session',
+ ]) assert.throws(()=>validateCustomerPortalUrl(value),LicenseUnavailable);
+});
