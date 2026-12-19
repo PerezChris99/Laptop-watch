@@ -129,6 +129,7 @@ export class SignedClient {
   /** @param {string} message @returns {Promise<object>} */
   async warn(message) {
     const text = typeof message === 'string' ? message.trim() : '';
+    // eslint-disable-next-line no-control-regex -- Reject non-printable control bytes in spoken warning text.
     if (text.length < 1 || text.length > 400 || /[\x00-\x1f]/.test(text)) {
       throw new GatewayError('INVALID_REQUEST', 'Warning must contain 1–400 printable characters');
     }

@@ -5,6 +5,7 @@
 const MAX_EVENTS = 100;
 /** @param {unknown} value @returns {string} */
 function safeCell(value) {
+  // eslint-disable-next-line no-control-regex -- Strip control bytes before CSV/spreadsheet export.
   const clean = String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ');
   // Prevent spreadsheet formula execution on opening exported CSV.
   return /^[=+@-]/.test(clean) ? "'" + clean : clean;
