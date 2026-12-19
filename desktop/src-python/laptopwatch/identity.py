@@ -22,6 +22,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, ed25519
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.x509.oid import NameOID
 
 _MAGIC = b"LWKEY1"
@@ -297,3 +298,14 @@ def create_tls_runtime_file(state_dir: Path) -> Path:
         path.unlink(missing_ok=True)
         raise
     return path
+
+
+def get_evidence_key(state_dir: Path) -> bytes:
+    """Derive a purpose-separated evidence key from the OS-protected master key."""
+    master = _master_key(Path(state_dir), create=False)
+    return HKDF(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=None,
+        info=b"LaptopWatch:desktop-evidence:chunked-aes-gcm:v1",
+    ).derive(master)
