@@ -98,7 +98,7 @@ private enum LaptopWatchEvidenceVault {
     ) {
       let name = item.lastPathComponent
       guard name.range(
-        of: "^laptopwatch-(photo|video)-[a-f0-9]{32}-[A-Za-z0-9]+\\.(jpg|mp4)$",
+        of: "^laptopwatch-(photo|video)-[a-f0-9]{32}-[A-Fa-f0-9-]{36}\\.(jpg|mp4)$",
         options: .regularExpression) != nil else { continue }
       let meta = try item.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey])
       if meta.isRegularFile == true && meta.isSymbolicLink != true &&
