@@ -581,48 +581,15 @@ def create_app(*, db_path: str, webhook_secret: str, checkout_secret: str,
     if len(checkout_secret) < 32 or len(webhook_secret) < 16 or len(operator_secret) < 32:
         raise ValueError('all service signing/auth secrets must be provisioned')
     now = clock or (lambda: int(time.time()))
-    now_float = time.monotonic
     store = Store(db_path)
     app = FastAPI(title='LaptopWatch Billing (operator-provisioned)', docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store = store
-    limiter = RequestRateLimiter(maximum=120, window_seconds=60)
+    api_limiter = RequestRateLimiter(maximum=120, window_seconds=60)
     webhook_limiter = RequestRateLimiter(maximum=600, window_seconds=60)
-    app.state.request_limiter = limiter
+    app.state.request_limiter = api_limiter
     app.state.webhook_request_limiter = webhook_limiter
-
-    @app.middleware('http')
-    async def bound_public_requests(request: Request, call_next):
-        # The socket peer is used; forwarded headers are not trusted here.
-        peer = request.client.host if request.client else 'unknown'
-        active_limiter = webhook_limiter if request.url.path == '/webhooks/paddle' else limiter
-        if not active_limiter.allow(peer, now_float()):
-            return JSONResponse({'error': 'Rate limit exceeded'}, status_code=429,
-                                headers={'Cache-Control': 'no-store', 'Retry-After': '60'})
-        if request.method in {'POST', 'PUT', 'PATCH'}:
-            body_limit = MAX_WEBHOOK if request.url.path == '/webhooks/paddle' else MAX_API_BODY
-            declared = request.headers.get('content-length')
-            if declared is not None:
-                if not declared.isascii() or not declared.isdecimal():
-                    return JSONResponse({'error': 'Invalid request size'}, status_code=400,
-                                        headers={'Cache-Control': 'no-store'})
-                if int(declared) > body_limit:
-                    return JSONResponse({'error': 'Request body too large'}, status_code=413,
-                                        headers={'Cache-Control': 'no-store'})
-            body = bytearray()
-            async for chunk in request.stream():
-                body.extend(chunk)
-                if len(body) > body_limit:
-                    return JSONResponse({'error': 'Request body too large'}, status_code=413,
-                                        headers={'Cache-Control': 'no-store'})
-            # Starlette's cached request replays this bounded body downstream
-            # for FastAPI/Pydantic parsing after middleware has consumed the stream.
-            request._body = bytes(body)
-        response = await call_next(request)
-        response.headers.setdefault('Cache-Control', 'no-store')
-        response.headers.setdefault('X-Content-Type-Options', 'nosniff')
-        return response
-    app.state.verify_public_key = enc(signing_key.public_key().public_bytes(
-        encoding=serialization.Encoding.Raw, format=serialization.PublicFormat.Raw))
+    app.add_middleware(BillingRequestGuard, api_limiter=api_limiter,
+                       webhook_limiter=webhook_limiter)
 
     async def reconcile_cancellations(account_id: str | None = None) -> dict:
         # Provider calls are bounded and off the event loop. Failed calls
@@ -1004,6 +971,88 @@ class RequestRateLimiter:
             requests.append(now)
             return True
 
+
+class BillingRequestGuard:
+    """Pure-ASGI body/rate guard; buffers only up to the configured hard limit."""
+
+    def __init__(self, app, *, api_limiter: RequestRateLimiter,
+                 webhook_limiter: RequestRateLimiter):
+        self.app = app
+        self.api_limiter = api_limiter
+        self.webhook_limiter = webhook_limiter
+
+    async def _reject(self, send, status: int, message: str, *, retry_after: bool = False):
+        body = json.dumps({"error": message}, separators=(",", ":")).encode("utf-8")
+        headers = [
+            (b"content-type", b"application/json"),
+            (b"content-length", str(len(body)).encode("ascii")),
+            (b"cache-control", b"no-store"),
+            (b"x-content-type-options", b"nosniff"),
+        ]
+        if retry_after:
+            headers.append((b"retry-after", b"60"))
+        await send({"type": "http.response.start", "status": status, "headers": headers})
+        await send({"type": "http.response.body", "body": body})
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+
+        path = scope.get("path", "")
+        source = "unknown"
+        client = scope.get("client")
+        if isinstance(client, (tuple, list)) and client:
+            source = str(client[0])
+        limiter = self.webhook_limiter if path == "/webhooks/paddle" else self.api_limiter
+        if not limiter.allow(source, time.monotonic()):
+            await self._reject(send, 429, "Rate limit exceeded", retry_after=True)
+            return
+
+        method = scope.get("method", "GET").upper()
+        if method not in {"POST", "PUT", "PATCH"}:
+            await self.app(scope, receive, send)
+            return
+
+        limit = MAX_WEBHOOK if path == "/webhooks/paddle" else MAX_API_BODY
+        lengths = [value for key, value in scope.get("headers", [])
+                   if key.lower() == b"content-length"]
+        if len(lengths) > 1:
+            await self._reject(send, 400, "Invalid request size")
+            return
+        if lengths:
+            declared = lengths[0]
+            if not declared or not declared.isdigit():
+                await self._reject(send, 400, "Invalid request size")
+                return
+            if int(declared) > limit:
+                await self._reject(send, 413, "Request body too large")
+                return
+
+        body = bytearray()
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            if message["type"] != "http.request":
+                continue
+            body.extend(message.get("body", b""))
+            if len(body) > limit:
+                await self._reject(send, 413, "Request body too large")
+                return
+            if not message.get("more_body", False):
+                break
+
+        replayed = False
+
+        async def replay_receive():
+            nonlocal replayed
+            if not replayed:
+                replayed = True
+                return {"type": "http.request", "body": bytes(body), "more_body": False}
+            return await receive()
+
+        await self.app(scope, replay_receive, send)
 
 def enc(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b'=').decode('ascii')
