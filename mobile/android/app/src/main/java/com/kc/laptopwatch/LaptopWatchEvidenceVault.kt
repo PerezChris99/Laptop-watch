@@ -328,7 +328,8 @@ internal object LaptopWatchEvidenceVault {
             require((kind == "photo" && ext == "jpg") || (kind == "video" && ext == "mp4"))
             val target = vaultFile(newDirectory, kind, id)
             if (!target.exists()) {
-                encryptFile(raw, target, kind, id)
+                encryptFile(raw, target, kind, id,
+                    if (kind == "photo") 16L * 1024 * 1024 else MAX_BYTES)
             }
             val check = decryptToTemp(
                 target, decrypted, kind, id,
@@ -355,7 +356,7 @@ internal object LaptopWatchEvidenceVault {
                 require(entry.isDirectory && !Files.isSymbolicLink(entry.toPath()))
                 entry.listFiles()?.forEach { preview ->
                     require(preview.isFile && !Files.isSymbolicLink(preview.toPath()) &&
-                        preview.name.matches(Regex("laptopwatch-(photo|video)-[a-f0-9]{32}-[A-Za-z0-9]+\\.(jpg|mp4)")))
+                        preview.name.matches(Regex("laptopwatch-(photo|video)-[a-f0-9]{32}-[A-Za-z0-9-]+\\.(jpg|mp4)")))
                     require(preview.delete())
                 }
                 require(entry.delete())
@@ -366,6 +367,7 @@ internal object LaptopWatchEvidenceVault {
             }
         }
         require(directory.delete())
+        destroyKey()
     }
 
     private fun sha256(file: File): ByteArray {
@@ -379,6 +381,12 @@ internal object LaptopWatchEvidenceVault {
             }
         }
         return digest.digest()
+    }
+
+    fun destroyKey() = synchronized(gate) {
+        val store = KeyStore.getInstance("AndroidKeyStore")
+        store.load(null)
+        if (store.containsAlias(ALIAS)) store.deleteEntry(ALIAS)
     }
 
     fun prepare(directory: File) = synchronized(gate) {

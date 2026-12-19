@@ -67,8 +67,8 @@ private enum LaptopWatchEvidenceVault {
     values.isExcludedFromBackup = true
     var protected = directory
     try protected.setResourceValues(values)
-    let attrs = try FileManager.default.attributesOfItem(atPath: directory.path)
-    guard (attrs[.type] as? FileAttributeType) == .typeDirectory else {
+    let rootValues = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+    guard rootValues.isDirectory == true && rootValues.isSymbolicLink != true else {
       throw NSError(domain: "LaptopWatchPrivateEvidence", code: 2)
     }
     return directory
@@ -84,6 +84,10 @@ private enum LaptopWatchEvidenceVault {
     values.isExcludedFromBackup = true
     var protected = directory
     try protected.setResourceValues(values)
+    let rootValues = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+    guard rootValues.isDirectory == true && rootValues.isSymbolicLink != true else {
+      throw NSError(domain: "LaptopWatchPrivateEvidence", code: 40)
+    }
     let cutoff = Date().addingTimeInterval(-3600)
     for item in try FileManager.default.contentsOfDirectory(
       at: directory, includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey, .isSymbolicLinkKey]
@@ -461,7 +465,35 @@ private enum LaptopWatchEvidenceVault {
       }
       try FileManager.default.removeItem(at: entry)
     }
+    let pending = root.appendingPathComponent(".pending", isDirectory: true)
+    if FileManager.default.fileExists(atPath: pending.path) {
+      let attrs = try pending.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+      guard attrs.isDirectory == true && attrs.isSymbolicLink != true else {
+        throw NSError(domain: "LaptopWatchPrivateEvidence", code: 41)
+      }
+      for raw in try FileManager.default.contentsOfDirectory(
+        at: pending, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey]
+      ) {
+        let allowed = raw.lastPathComponent.range(
+          of: "^\\.download-[A-Fa-f0-9-]{36}$", options: .regularExpression) != nil
+        let meta = try raw.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+        guard allowed && meta.isRegularFile == true && meta.isSymbolicLink != true else {
+          throw NSError(domain: "LaptopWatchPrivateEvidence", code: 42)
+        }
+        try FileManager.default.removeItem(at: raw)
+      }
+      try FileManager.default.removeItem(at: pending)
+    }
     try FileManager.default.removeItem(at: root)
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: service,
+      kSecAttrAccount as String: account
+    ]
+    let status = SecItemDelete(query as CFDictionary)
+    guard status == errSecSuccess || status == errSecItemNotFound else {
+      throw NSError(domain: "LaptopWatchEvidenceVault", code: Int(status))
+    }
   }
 }
 
