@@ -268,7 +268,7 @@ async fn owner_post_json(secret: &str, path: &str, body: &str) -> Result<String,
             .await.map_err(|_| "Owner maintenance channel unavailable")?;
         let request = format!(
             "POST {path} HTTP/1.1\r\nHost: 127.0.0.1:8766\r\nAuthorization: Bearer {secret}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-            body.as_bytes().len()
+            body.len()
         );
         socket.write_all(request.as_bytes()).await
             .map_err(|_| "Owner maintenance request failed")?;
@@ -486,6 +486,9 @@ fn evidence_files(app: AppHandle) -> Result<Vec<EvidenceFile>, String> {
     Ok(files)
 }
 
+// Tauri IPC exposes named arguments; keeping this command signature explicit
+// avoids an opaque options object crossing the JS/native trust boundary.
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 fn start_companion(
     app: AppHandle,
@@ -513,7 +516,7 @@ fn start_companion(
            url.fragment().is_some() || raw.len() > 256 {
             return Err("Only a consenting GNSS user may configure a normal HTTPS relay hostname".into());
         }
-        args.extend(["--relay-url".into(), raw.into()]);
+        args.extend(["--relay-url".into(), raw]);
     }
     if let Some(model) = person_model_path {
         let path=PathBuf::from(model.trim()).canonicalize()
@@ -547,7 +550,7 @@ fn start_companion(
            value.query().is_some() || value.fragment().is_some() || relay.len()>256 {
             return Err("Incident relay must be a normal HTTPS domain on port 443".into());
         }
-        args.extend(["--incident-relay-url".into(),relay.into()]);
+        args.extend(["--incident-relay-url".into(),relay]);
     }
     // The secret is independent of all phone keys and passed only via the
     // child environment. Never print, persist or expose it through IPC.
