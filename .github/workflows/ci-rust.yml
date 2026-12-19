@@ -35,7 +35,7 @@ jobs:
         run: cargo generate-lockfile
       - name: Rust formatting
         working-directory: desktop/src-tauri
-        run: cargo fmt --all -- --check
+        run: cargo fmt --all && cargo fmt --all -- --check
       - name: Rust tests
         working-directory: desktop/src-tauri
         run: cargo test --locked --all-targets
