@@ -267,7 +267,7 @@ async fn owner_post_json(secret: &str, path: &str, body: &str) -> Result<String,
         let mut socket = tokio::net::TcpStream::connect("127.0.0.1:8766")
             .await.map_err(|_| "Owner maintenance channel unavailable")?;
         let request = format!(
-            "POST {path} HTTP/1.1\\r\\nHost: 127.0.0.1:8766\\r\\nAuthorization: Bearer {secret}\\r\\nContent-Type: application/json\\r\\nContent-Length: {}\\r\\nConnection: close\\r\\n\\r\\n{body}",
+            "POST {path} HTTP/1.1\r\nHost: 127.0.0.1:8766\r\nAuthorization: Bearer {secret}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
             body.as_bytes().len()
         );
         socket.write_all(request.as_bytes()).await
@@ -285,7 +285,7 @@ async fn owner_post_json(secret: &str, path: &str, body: &str) -> Result<String,
         }
         let text = String::from_utf8(response)
             .map_err(|_| "Owner maintenance response was invalid")?;
-        let (headers, payload) = text.split_once("\\r\\n\\r\\n")
+        let (headers, payload) = text.split_once("\r\n\r\n")
             .ok_or("Owner maintenance response was incomplete")?;
         if !headers.starts_with("HTTP/1.1 200 ") {
             return Err("Evidence maintenance was rejected".into());
@@ -320,7 +320,7 @@ async fn purge_expired_evidence(
     if !authenticated_health_probe(&secret).await {
         return Err("Authenticated desktop gateway is unavailable".into());
     }
-    let body = format!("{{\\"retention_days\\":{retention_days}}}");
+    let body = format!("{{\"retention_days\":{retention_days}}}");
     owner_post_json(&secret, "/evidence/purge", &body).await
 }
 

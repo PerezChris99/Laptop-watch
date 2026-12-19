@@ -301,7 +301,7 @@ export default function App () {
               value={evidenceRetentionDays}
               onChange={event => setEvidenceRetentionDays(event.target.value)} />
             <button className="danger" disabled={!ready || !protecting || !!busy ||
-              !/^\\d+$/.test(evidenceRetentionDays) || Number(evidenceRetentionDays) < 1 ||
+              !/^\d+$/.test(evidenceRetentionDays) || Number(evidenceRetentionDays) < 1 ||
               Number(evidenceRetentionDays) > 3650}
               onClick={() => execute('purge-evidence', async () => {
                 const days = Number(evidenceRetentionDays)
