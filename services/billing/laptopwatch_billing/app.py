@@ -1052,8 +1052,16 @@ def from_env():
 
 def main():
     import uvicorn
-    uvicorn.run(from_env(), host='127.0.0.1', port=int(os.environ.get('LW_BILLING_PORT', '8899')),
-                proxy_headers=False)
+    trusted_proxies = os.environ.get('LW_TRUSTED_PROXY_IPS', '127.0.0.1').strip()
+    if not trusted_proxies or '*' in trusted_proxies:
+        raise RuntimeError('LW_TRUSTED_PROXY_IPS must identify explicit trusted proxy IPs')
+    uvicorn.run(
+        from_env(),
+        host='127.0.0.1',
+        port=int(os.environ.get('LW_BILLING_PORT', '8899')),
+        proxy_headers=True,
+        forwarded_allow_ips=trusted_proxies,
+    )
 
 
 if __name__ == '__main__':
