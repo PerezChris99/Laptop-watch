@@ -18,6 +18,8 @@ export default [
         Buffer: 'readonly',
         Text: 'readonly',
         Date: 'readonly',
+        AbortController: 'readonly',
+        fetch: 'readonly',
         setInterval: 'readonly',
         clearInterval: 'readonly',
         setTimeout: 'readonly',
@@ -28,6 +30,10 @@ export default [
     rules: {
       ...js.configs.recommended.rules,
       ...react.configs.recommended.rules,
+      'no-unused-vars': ['error', {
+        caughtErrors: 'all',
+        caughtErrorsIgnorePattern: '^_',
+      }],
       'react-native/no-unused-styles': 'error',
       'react/react-in-jsx-scope': 'off',
       'react/prop-types': 'off',
@@ -35,5 +41,20 @@ export default [
       'security/detect-object-injection': 'off',
     },
     settings: { react: { version: 'detect' } },
+  },
+  {
+    files: ['tests-ui/**/*.test.jsx'],
+    languageOptions: {
+      globals: {
+        jest: 'readonly',
+        describe: 'readonly',
+        beforeEach: 'readonly',
+        afterEach: 'readonly',
+        beforeAll: 'readonly',
+        afterAll: 'readonly',
+        test: 'readonly',
+        expect: 'readonly',
+      },
+    },
   },
 ];

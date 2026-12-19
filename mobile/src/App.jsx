@@ -40,7 +40,6 @@ const styles = StyleSheet.create({
   tabText: { color: c.blueDeep, fontSize: 13, fontWeight: '600' },
   content: { padding: 18, paddingBottom: 42 },
   body: { color: c.inkMuted, fontSize: 14, lineHeight: 23, marginBottom: 9 },
-  label: { color: c.ink, fontSize: 13, fontWeight: '700', marginBottom: 6 },
   metric: { color: c.ink, fontSize: 18, fontWeight: '600' },
 });
 
@@ -55,7 +54,6 @@ export default function App() {
   const foregroundStarted = useRef(false);
   const [audioListen, setAudioListen] = useState(false);
   const [talkbackEnabled, setTalkbackEnabled] = useState(false);
-  const [recordingRequested, setRecordingRequested] = useState(false);
   const [warningText, setWarningText] = useState('');
   const [relayInput, setRelayInput] = useState('');
   const [relayUrl, setRelayUrl] = useState('');
@@ -414,8 +412,6 @@ export default function App() {
         // Re-read signed status so a stale UI never authorizes an offline command.
         await client().status();
         await client().action(operation);
-        if (operation === 'recordStart') setRecordingRequested(true);
-        if (operation === 'recordStop') setRecordingRequested(false);
         setNotice(label + ' accepted by the desktop gateway.');
         refresh();
       }) },
@@ -453,7 +449,6 @@ export default function App() {
           await client().status();
           await client().arm(next);
           if (!next) {
-            setRecordingRequested(false);
             if (liveSession.current) { await liveSession.current.stop(); liveSession.current = null; setLiveStream(null); }
             foregroundStarted.current = false;
             await stopForegroundConnection().catch(() => {});
