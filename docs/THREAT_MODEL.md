@@ -38,7 +38,7 @@ Webcam/video frames; microphone/audio; laptop OS lock authority; paired public k
 The current source wraps the desktop audit and TLS private keys using
 AES-256-GCM, with the wrapping key stored in a native OS credential store.
 Supported backends are Windows Credential Locker, macOS Keychain, and Linux
-Secret Service/KWallet. The implementation deliberately fails closed if the
+Freedesktop Secret Service. The implementation deliberately fails closed if the
 native backend is unavailable. A short-lived TLS key file is still required
 by the current Uvicorn SSL loader during gateway runtime and is removed on
 normal shutdown. This is not equivalent to keeping the key entirely in memory.

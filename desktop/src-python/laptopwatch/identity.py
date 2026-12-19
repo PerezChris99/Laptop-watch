@@ -69,10 +69,9 @@ def _get_keyring_api():
     elif sys.platform == "darwin":
         supported = module.startswith("keyring.backends.macOS")
     elif sys.platform.startswith("linux"):
-        supported = module.startswith((
-            "keyring.backends.SecretService",
-            "keyring.backends.kwallet",
-        ))
+        # Ship and support the pure-Python Secret Service backend. KWallet's
+        # dbus-python bindings are system-specific and are not bundled here.
+        supported = module.startswith("keyring.backends.SecretService")
     else:
         supported = False
     if not supported:

@@ -71,7 +71,7 @@ def main() -> None:
     bootstrap = DESKTOP / "scripts" / "sidecar_main.py"
     build = DESKTOP / ".sidecar-build"
     build.mkdir(parents=True, exist_ok=True)
-    PyInstaller.__main__.run([
+    options = [
         "--noconfirm", "--clean", "--onefile",
         "--name", "laptopwatch-sidecar",
         "--paths", str(DESKTOP / "src-python"),
@@ -81,8 +81,13 @@ def main() -> None:
         "--distpath", str(build),
         "--workpath", str(build / "work"),
         "--specpath", str(build),
-        str(bootstrap)
-    ])
+    ]
+    if sys.platform.startswith("linux"):
+        options.extend([
+            "--collect-all", "secretstorage",
+            "--collect-all", "jeepney",
+        ])
+    PyInstaller.__main__.run(options + [str(bootstrap)])
     extension = ".exe" if sys.platform == "win32" else ""
     built = build / ("laptopwatch-sidecar" + extension)
     final = BIN / ("laptopwatch-sidecar-" + target + extension)

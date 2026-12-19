@@ -34,7 +34,7 @@ def test_tls_identity_pinned_and_stable(tmp_path):
 def test_missing_key_in_bundle_fails_closed(tmp_path):
     initialize_identity(tmp_path)
     (tmp_path / 'audit_key.lwkey').unlink()
-    with pytest.raises(RuntimeError, match='partially provisioned'):
+    with pytest.raises(RuntimeError, match='(?i)partially provisioned'):
         initialize_identity(tmp_path)
 
 

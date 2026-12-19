@@ -53,7 +53,7 @@ separation and owner deletion. A passing simulated test is not a device test.
 The desktop stores its long-lived audit-signing and TLS private keys as
 AES-256-GCM encrypted envelopes. The wrapping key is kept in a supported
 native credential store: Windows Credential Locker, macOS Keychain, or Linux
-Secret Service/KWallet. The service fails closed when the supported native
+Freedesktop Secret Service. The service fails closed when the supported native
 backend cannot be opened; it must never fall back to plaintext files or a
 third-party file-based keyring.
 
@@ -70,8 +70,8 @@ that temporary file for manual cleanup. This does not make a running
 compromised OS safe.
 
 Python keyring backend requirements differ by platform. Linux Secret Service
-requires a working user session service; KWallet may require system DBus
-packages. A headless Linux installation without an unlocked native keyring
+requires the `secretstorage` package and a working user session service. This
+release does not package the KWallet `dbus-python` bindings. A headless Linux installation without an unlocked native keyring
 must be treated as unsupported rather than silently downgraded.
 
 ## 3. Android build and release gates
