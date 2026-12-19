@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {generateKeyPairSync,sign as signEd,verify as verifyEd,createPublicKey} from 'node:crypto';
-import {verifySignedLease,validateLicenseClaims,LicenseUnavailable} from '../src/licensing/claims.js';
+import {verifySignedLease,validateLicenseClaims,LicenseUnavailable,validateCustomerPortalUrl} from '../src/licensing/claims.js';
 const account='11111111-1111-4111-8111-111111111111';
 const device='22222222-2222-4222-8222-222222222222',now=1784210000;
 const kp=generateKeyPairSync('ed25519'),pub=kp.publicKey.export({type:'spki',format:'der'}).subarray(-32);
@@ -24,7 +24,6 @@ test('verifies the pinned issuer, device and bounded claims',()=>{
  assert.throws(()=>validateLicenseClaims(claims(),account,device,now+3590),LicenseUnavailable);
 });
 
-import { validateCustomerPortalUrl } from '../src/licensing/client.js';
 test('customer portal URLs are limited to the official Paddle hostnames',()=>{
  assert.equal(validateCustomerPortalUrl('https://customer-portal.paddle.com/session?token=x'),
   'https://customer-portal.paddle.com/session?token=x');

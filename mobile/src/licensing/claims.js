@@ -33,3 +33,21 @@ export function verifySignedLease(token, pinnedKey, accountId, deviceId, crypto,
     throw new LicenseUnavailable('Paid entitlement unavailable or expired');
   }
 }
+
+
+/** Accept only direct, HTTPS Paddle-managed customer portal URLs. */
+export function validateCustomerPortalUrl(raw) {
+  if (typeof raw !== 'string' || raw.length > 4096) {
+    throw new LicenseUnavailable('Customer portal URL is invalid');
+  }
+  let url;
+  try { url = new URL(raw); }
+  catch (_) { throw new LicenseUnavailable('Customer portal URL is invalid'); }
+  const approved = new Set(['customer-portal.paddle.com','sandbox-customer-portal.paddle.com']);
+  if (url.protocol !== 'https:' || !approved.has(url.hostname) ||
+      url.username || url.password || url.hash ||
+      (url.port && url.port !== '443') || !url.search) {
+    throw new LicenseUnavailable('Customer portal destination is not trusted');
+  }
+  return url.toString();
+}

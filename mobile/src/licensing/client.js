@@ -6,29 +6,14 @@ import { toByteArray } from 'base64-js';
 import { b64url, secureRandom16, publicKey, sign, verify } from '../crypto/protocol.js';
 import { getPreference, setPreference } from '../storage/db.js';
 import { normalizedRelayUrl } from '../net/signedRelay.js';
-import { verifySignedLease, LicenseUnavailable } from './claims.js';
+import { verifySignedLease, LicenseUnavailable, validateCustomerPortalUrl } from './claims.js';
 import { TRUSTED_ISSUER_PUBLIC_KEY_B64URL } from './trust.js';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const PRICE=/^pri_[a-z0-9]{26}$/;
 export const normalizeBillingUrl=normalizedRelayUrl;
 
-/** The portal is an external Paddle-hosted session, never a seller-supplied URL. */
-export function validateCustomerPortalUrl(raw) {
-  if (typeof raw !== 'string' || raw.length > 4096) {
-    throw new LicenseUnavailable('Customer portal URL is invalid');
-  }
-  let url;
-  try { url = new URL(raw); }
-  catch (_) { throw new LicenseUnavailable('Customer portal URL is invalid'); }
-  const approved = new Set(['customer-portal.paddle.com','sandbox-customer-portal.paddle.com']);
-  if (url.protocol !== 'https:' || !approved.has(url.hostname) ||
-      url.username || url.password || url.hash ||
-      (url.port && url.port !== '443') || !url.search) {
-    throw new LicenseUnavailable('Customer portal destination is not trusted');
-  }
-  return url.toString();
-}
+
 function decode(value) {
   if (typeof value!=='string' || value.length>6144 || !/^[A-Za-z0-9_-]+$/.test(value))
     throw new LicenseUnavailable('Invalid base64url');
