@@ -61,8 +61,9 @@ class EvidenceRecorder:
         self._failure: str | None = None
         self._last_result: VideoResult | None = None
         self.max_duration_seconds = min(max(1.0, float(max_duration_seconds)), 300.0)
-        self.max_file_bytes = 128 * 1024 * 1024  # bound individual evidence clips
+        self.max_file_bytes = 128 * 1024 * 1024  # plaintext bound for individual evidence clips
         self.storage_policy = EvidenceStoragePolicy(self.directory, limit_bytes=max_total_bytes)
+        self._recover_interrupted_recordings()
 
     @property
     def recording(self) -> bool:
@@ -135,7 +136,7 @@ class EvidenceRecorder:
                         stat = path.stat()
                     except OSError:
                         continue
-                    if not 0 < stat.st_size <= self.max_file_bytes:
+                    if not 0 < stat.st_size <= self.max_file_bytes + 65_536:
                         continue
                     yield {
                         "kind": match.group(1),
@@ -199,7 +200,13 @@ class EvidenceRecorder:
                 fps = float(fps) if 1 <= fps <= 60 else 15.0
                 clip_id = uuid.uuid4().hex
                 # Raw encoder output is temporary and is never listed or downloaded.
-                path = self.directory / f"video-{clip_id}.recording.mp4"
+                pending_dir = self.directory / ".pending"
+                pending_dir.mkdir(mode=0o700, exist_ok=True)
+                if pending_dir.is_symlink():
+                    raise CaptureUnavailable("Pending evidence directory is unsafe")
+                if os.name == "posix":
+                    pending_dir.chmod(0o700)
+                path = pending_dir / f"video-{clip_id}.recording.mp4"
                 writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*'mp4v'), fps, (width, height))
                 if not writer.isOpened():
                     raise CaptureUnavailable("MP4 encoder unavailable on this system")
@@ -223,6 +230,7 @@ class EvidenceRecorder:
                 if path is not None:
                     try:
                         path.unlink(missing_ok=True)
+                        path.parent.rmdir()
                     except OSError:
                         pass
                 self._capture = self._writer = self._last_frame = None
@@ -288,6 +296,10 @@ class EvidenceRecorder:
                         finally:
                             # Never leave raw MP4 bytes in the evidence vault.
                             raw_path.unlink(missing_ok=True)
+                            try:
+                                raw_path.parent.rmdir()
+                            except OSError:
+                                pass
                 self._file = None
 
     def stop_recording(self) -> VideoResult:
@@ -307,6 +319,51 @@ class EvidenceRecorder:
             if result is None:
                 raise CaptureUnavailable("Video has no completed frames")
             return result
+
+    def _recover_interrupted_recordings(self) -> None:
+        """Encrypt validly named bytes left by a process crash before startup."""
+        pending = self.directory / ".pending"
+        if not pending.exists():
+            return
+        if pending.is_symlink() or not pending.is_dir():
+            raise CaptureUnavailable("Pending evidence directory is unsafe")
+        for raw_path in pending.iterdir():
+            match = re.fullmatch(r"video-([0-9a-f]{32})\\.recording\\.mp4", raw_path.name)
+            if match is None:
+                continue
+            if raw_path.is_symlink() or not raw_path.is_file():
+                raise CaptureUnavailable("Interrupted evidence file is unsafe")
+            if raw_path.stat().st_size == 0:
+                raw_path.unlink(missing_ok=True)
+                continue
+            evidence_id = match.group(1)
+            destination = self.directory / f"video-{evidence_id}.mp4.lwenc"
+            if destination.exists():
+                # A crash can happen after atomic publication but before raw cleanup.
+                try:
+                    verified = decrypt_to_temp(
+                        destination, kind="video", evidence_id=evidence_id,
+                        key=self._encryption_key,
+                    )
+                    verified.unlink(missing_ok=True)
+                except EvidenceCryptoError as exc:
+                    raise CaptureUnavailable("Existing evidence failed recovery authentication") from exc
+            else:
+                try:
+                    encrypt_file(
+                        raw_path, destination, kind="video", evidence_id=evidence_id,
+                        key=self._encryption_key,
+                    )
+                except (EvidenceCryptoError, OSError) as exc:
+                    raise CaptureUnavailable(
+                        "Could not secure an interrupted recording; the gateway is not started"
+                    ) from exc
+            raw_path.unlink(missing_ok=True)
+        try:
+            pending.rmdir()
+        except OSError:
+            # Unknown recovery artifacts are never deleted implicitly.
+            pass
 
     def materialize_decrypted(self, kind: str, evidence_id: str) -> Path:
         """Return a private temporary copy only after full file authentication."""
