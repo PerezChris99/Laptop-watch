@@ -187,6 +187,12 @@ export default function App() {
   useEffect(() => {
     if (tab !== 'Evidence' && selectedMedia) setSelectedMedia(null);
   }, [tab, selectedMedia]);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active' && selectedMedia) setSelectedMedia(null);
+    });
+    return () => subscription.remove();
+  }, [selectedMedia]);
 
   // Live media is an explicit foreground-only action. Leaving the screen or
   // putting the app in the background terminates the receiver immediately.

@@ -16,6 +16,8 @@ test('Android stores evidence as interoperable authenticated ciphertext', () => 
   assert.match(vault, /decryptToTemp/);
   assert.match(vault, /MessageDigest\.getInstance\("SHA-256"\)/);
   assert.match(vault, /destroyKey\(\)/);
+  assert.match(vault, /reapPendingDownloads\(directory, force = true\)/);
+  assert.match(vault, /reapPendingDownloads\(oldDirectory, force = true\)/);
   assert.match(transport, /noBackupFilesDir/);
   assert.match(transport, /LaptopWatchEvidenceVault\.encryptStream/);
   assert.match(transport, /LaptopWatchEvidenceVault\.openLocal/);
@@ -40,6 +42,8 @@ test('iOS evidence uses Keychain-backed authenticated vault and protected previe
   assert.match(swift, /SHA256\.hash/);
   assert.match(swift, /FileProtectionType\.complete/);
   assert.match(swift, /SecItemDelete/);
+  assert.match(swift, /reapPendingDownloads\(root: root, force: true\)/);
+  assert.doesNotMatch(swift, /\\\\\(/);
   assert.match(swift, /@objc\(openLocal:resolver:rejecter:\)/);
   assert.match(swift, /@objc\(closePreview:id:resolver:rejecter:\)/);
   assert.match(bridge, /RCT_EXTERN_METHOD\(closePreview:/);
@@ -51,5 +55,6 @@ test('app closes plaintext preview when evidence selection changes or screen clo
   const app = read('../src/App.jsx');
   assert.match(app, /closeEvidencePreview\(current\)\.catch/);
   assert.match(app, /if \(tab !== 'Evidence' && selectedMedia\) setSelectedMedia\(null\)/);
+  assert.match(app, /state !== 'active' && selectedMedia/);
   assert.match(app, /await closeEvidencePreview\(selectedMedia\)/);
 });

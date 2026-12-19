@@ -112,11 +112,13 @@ def native_contract() -> None:
             "fun deleteAllLocal(", "fun exportReport(", "content.none",
             "LaptopWatchEvidenceVault.deleteAllLocal", "LaptopWatchEvidenceVault.openLocal",
             "LaptopWatchEvidenceVault.deleteLocal", "noBackupFilesDir", "migrateLegacy",
+            "reapPendingDownloads",
         ),
         "mobile/ios/LaptopWatchPinnedTransport/Sources/LaptopWatchPinnedTransport.swift": (
             "import UIKit", "AES.GCM.seal", "AES.GCM.open",
             "kSecAttrAccessibleWhenUnlockedThisDeviceOnly", "@objc(deleteAllLocal:rejecter:)",
-            "@objc(closePreview:id:resolver:rejecter:)", "LaptopWatchEvidenceVault.deleteAll",
+            "@objc(closePreview:id:resolver:rejecter:)", "reapPendingDownloads",
+            "LaptopWatchEvidenceVault.deleteAll",
             "LaptopWatchEvidenceVault.openLocal", "LWEV1",
         ),
         "mobile/ios/LaptopWatchPinnedTransport/Sources/LaptopWatchPinnedTransportBridge.m": (
@@ -138,7 +140,7 @@ def native_contract() -> None:
         ),
         "mobile/src/net/evidence.js": (
             "downloadEvidence", "deleteEvidenceLocal", "exportEvidenceLocal", "purgePrivateEvidence",
-            "closeEvidencePreview",
+            "closeEvidencePreview", "state !== 'active' && selectedMedia",
         ),
         "mobile/src/media/live.js": (
             "startLiveView", "mediaDevices.getUserMedia", "localMicrophone.getTracks()",

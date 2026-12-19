@@ -94,6 +94,8 @@ export async function closeEvidencePreview(item) {
   const native = Platform.OS === 'ios'
     ? NativeModules.LaptopWatchPinnedTransport
     : NativeModules.LaptopWatchEvidence;
-  if (!native || typeof native.closePreview !== 'function') return;
+  if (!native || typeof native.closePreview !== 'function') {
+    throw new Error('Private preview cleanup is unavailable on this device');
+  }
   await native.closePreview(item.kind, item.id);
 }
