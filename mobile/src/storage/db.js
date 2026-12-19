@@ -90,7 +90,14 @@ export async function getPreference(key) {
   if (!isSupportedPreference(key)) throw new Error('Unsupported preference');
   const db = await database();
   const result = await db.execute('SELECT value FROM settings WHERE key = ? LIMIT 1', [key]);
-  return result.rows[0]?.value ?? null;
+  const value = result.rows[0]?.value ?? null;
+  if (value === null) return null;
+  if (!isValidPreferenceValue(key, value)) {
+    // Invalid legacy/corrupt settings must fail closed without bricking app startup.
+    await db.execute('DELETE FROM settings WHERE key = ?', [key]);
+    return null;
+  }
+  return value;
 }
 
 /** @param {string} key @param {string} value @returns {Promise<void>} */

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { isSupportedPreference, isValidPreferenceValue } from '../src/storage/preferences.js';
 
 const validAccount = '11111111-1111-4111-8111-111111111111';
@@ -8,11 +10,17 @@ const validOrigin = 'https://billing.example.com';
 const validLease = 'eyJ2IjoxfQ.c2lnbmF0dXJl';
 
 test('all preference keys read or written by application code are allowlisted', () => {
-  const sources = [
-    new URL('../src/App.jsx', import.meta.url),
-    new URL('../src/licensing/client.js', import.meta.url),
-    new URL('../src/net/signedRelay.js', import.meta.url),
-  ];
+  const root = fileURLToPath(new URL('../src/', import.meta.url));
+  const collect = (directory) => {
+    const items = [];
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const absolute = path.join(directory, entry.name);
+      if (entry.isDirectory()) items.push(...collect(absolute));
+      else if (/\.(?:js|jsx)$/.test(entry.name)) items.push(absolute);
+    }
+    return items;
+  };
+  const sources = collect(root);
   const used = new Set();
   for (const source of sources) {
     const content = fs.readFileSync(source, 'utf8');
