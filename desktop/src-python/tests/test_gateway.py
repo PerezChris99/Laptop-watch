@@ -233,7 +233,7 @@ def test_evidence_inventory_requires_auth_and_returns_real_metadata(gateway, tmp
     client, identity, key, ctrl, registry, state = gateway
     assert client.get('/api/evidence/list').status_code == 401
     state.evidence = EvidenceRecorder(tmp_path)
-    photo = state.evidence.store_photo(b'\\xff\\xd8valid\\xff\\xd9')
+    photo = state.evidence.store_photo(b'\xff\xd8valid\xff\xd9')
     response = signed(client, identity, key, 'GET', '/api/evidence/list')
     assert response.status_code == 200
     assert response.json()['limit'] == 100

@@ -98,6 +98,12 @@ def test_photo_magic_validation(tmp_path):
     recorder=EvidenceRecorder(tmp_path/"evidence")
     correct=b"\xff\xd8" + b"JPEG bytes" + b"\xff\xd9"
     saved=recorder.store_photo(correct)
-    assert (tmp_path/"evidence"/saved["filename"]).read_bytes()==correct
+    encrypted = tmp_path/"evidence"/saved["filename"]
+    assert encrypted.read_bytes().startswith(b"LWEV1")
+    plain = recorder.materialize_decrypted("photo", saved["id"])
+    try:
+        assert plain.read_bytes() == correct
+    finally:
+        plain.unlink(missing_ok=True)
     with pytest.raises(CaptureUnavailable):
-        recorder.store_photo(b"\\xff\\xd8not-a-jpeg\\xff\\xd9")
+        recorder.store_photo(b"not-a-jpeg")
