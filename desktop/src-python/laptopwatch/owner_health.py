@@ -1,8 +1,9 @@
 """Owner-only, separate loopback health listener. Never expose control actions.
 
-Not an alternate remote API: the sole command/control authority remains the
-paired Ed25519/TLS gateway. This process-health channel exists only for Tauri
-and uses a random per-start bearer inherited through the child's environment.
+Not an alternate remote API: the sole phone command/control authority remains
+the paired Ed25519/TLS gateway. This loopback-only channel exposes health and
+one narrowly scoped, auditable evidence-retention operation to the Tauri owner UI.
+It uses a random per-start bearer inherited through the child's environment.
 """
 from __future__ import annotations
 
@@ -42,11 +43,13 @@ def create_owner_health_app(token: str, *, evidence: Any = None, audit: Any = No
             return JSONResponse({"error": "Unauthorized"}, status_code=401,
                                 headers={"Cache-Control": "no-store"})
         if request.method == "POST":
-            raw = await request.body()
-            if len(raw) > 512:
-                return JSONResponse({"error": "Request too large"}, status_code=413,
-                                    headers={"Cache-Control": "no-store"})
-            request.state.raw_body = raw
+            raw = bytearray()
+            async for chunk in request.stream():
+                raw.extend(chunk)
+                if len(raw) > 512:
+                    return JSONResponse({"error": "Request too large"}, status_code=413,
+                                        headers={"Cache-Control": "no-store"})
+            request.state.raw_body = bytes(raw)
         return await call_next(request)
 
     @app.get("/health")

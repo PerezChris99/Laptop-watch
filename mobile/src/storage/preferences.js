@@ -33,7 +33,11 @@ export function isSupportedPreference(key) {
 function isApprovedHttpsOrigin(value) {
   if (!DNS_ORIGIN.test(value)) return false;
   const host = value.slice('https://'.length);
-  return host.includes('.') && !/^[0-9.]+$/.test(host) && !host.toLowerCase().endsWith('.invalid');
+  if (host.length > 253 || !host.includes('.') ||
+      /^[0-9.]+$/.test(host) || host.toLowerCase().endsWith('.invalid')) return false;
+  return host.split('.').every(label =>
+    label.length >= 1 && label.length <= 63 &&
+    /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i.test(label));
 }
 
 /**

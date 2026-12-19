@@ -177,9 +177,9 @@ export default function App () {
     setMessage(action === 'checkout'
       ? 'Paddle checkout opened. The subscription activates only after verified payment.'
       : action === 'portal' ? 'Paddle customer portal opened securely.'
-      : action === 'close' ? (JSON.parse(raw).provider_cancellation_required
-        ? 'Account access closed. Merchant cancellation remains pending; contact support if it does not complete.'
-        : 'Account closed. No outstanding Paddle cancellation jobs were reported.')
+      : action === 'close' ? (JSON.parse(raw).cancellation_pending_count > 0
+        ? `Account access closed. ${JSON.parse(raw).cancellation_pending_count} merchant cancellation job(s) remain pending. Do not assume recurring charges have stopped until the provider confirms cancellation.`
+        : 'Account access closed. No unconfirmed merchant cancellation jobs were reported; verify the subscription status with the provider.')
       : action === 'enroll' ? 'Device enrolled. Complete payment to activate your plan.'
       : action === 'refresh' ? 'Verified subscription refreshed.'
       : 'License status refreshed.')
@@ -371,7 +371,7 @@ export default function App () {
             <button className="danger" disabled={!ready || !!busy ||
               !billingCloseConfirm || billingCloseConfirm !== billingAccount.trim()}
               onClick={() => {
-                if (!window.confirm('Close this commercial account and revoke all paid access? This does NOT stop recurring Paddle charges.')) return
+                if (!window.confirm('Close this commercial account and revoke paid access? LaptopWatch will request immediate Paddle cancellation, but any unconfirmed cancellation remains pending until the provider confirms it.')) return
                 commercial('close')
               }}>Close commercial account</button>
           </div>

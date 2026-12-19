@@ -40,7 +40,9 @@ test('relay and billing host settings accept only normalized approved HTTPS DNS 
     assert.equal(isValidPreferenceValue(key, validOrigin), true);
     for (const value of ['http://billing.example.com','https://billing.example.com/path',
       'https://user:pass@billing.example.com','https://billing.example.com:8443',
-      'https://127.0.0.1','https://billing.example.invalid']) {
+      'https://127.0.0.1','https://billing.example.invalid',
+      'https://billing..example.com','https://-billing.example.com',
+      'https://billing-.example.com']) {
       assert.equal(isValidPreferenceValue(key, value), false, `${key} accepted ${value}`);
     }
   }

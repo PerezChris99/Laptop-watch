@@ -80,6 +80,8 @@ def test_evidence_purge_is_local_authenticated_bounded_and_audited():
             {'retention_days': '30'},
         ):
             assert client.post('/evidence/purge', headers=headers, json=payload).status_code == 400
+        oversized = client.post('/evidence/purge', headers=headers, content=b' ' * 513)
+        assert oversized.status_code == 413
         response = client.post('/evidence/purge', headers=headers, json={'retention_days': 30})
         assert response.status_code == 200
         assert response.json() == {
