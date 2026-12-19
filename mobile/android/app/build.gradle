@@ -32,20 +32,37 @@ android {
         versionName "0.1.0"
         // Disabled by default. Cannot enable without an owner Firebase config.
         buildConfigField "boolean", "LAPTOPWATCH_FCM_ENABLED", laptopwatchFcmEnabled.toString()
-        manifestPlaceholders = [usesCleartextTraffic: "false"]
+        manifestPlaceholders = [
+            usesCleartextTraffic: "false",
+            laptopwatchFcmServiceEnabled: laptopwatchFcmEnabled.toString()
+        ]
     }
     buildTypes {
         debug {
             // React Native Metro debug bundler only. The paired HTTPS adapter
             // ALWAYS requires the QR certificate pin, even in debug builds.
-            manifestPlaceholders = [usesCleartextTraffic: "true"]
+            manifestPlaceholders = [
+                usesCleartextTraffic: "true",
+                laptopwatchFcmServiceEnabled: laptopwatchFcmEnabled.toString()
+            ]
         }
         release {
-            manifestPlaceholders = [usesCleartextTraffic: "false"]
+            manifestPlaceholders = [
+                usesCleartextTraffic: "false",
+                laptopwatchFcmServiceEnabled: laptopwatchFcmEnabled.toString()
+            ]
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
             // No debug-signing fallback in release. Owner supplies release key.
+        }
+    }
+    sourceSets {
+        main {
+            java {
+                // The optional Firebase service is not compiled into default builds.
+                if (!laptopwatchFcmEnabled) exclude "**/LaptopWatchFcmService.kt"
+            }
         }
     }
     buildFeatures { buildConfig true }
@@ -59,7 +76,9 @@ android {
 dependencies {
     implementation("com.facebook.react:react-android")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("com.google.firebase:firebase-messaging:24.1.3")
+    if (laptopwatchFcmEnabled) {
+        implementation("com.google.firebase:firebase-messaging:26.0.3")
+    }
     // Pure Java Ed25519 for Android 8+ foreground signed status polling.
     implementation("org.bouncycastle:bcprov-jdk18on:1.80")
     if (hermesEnabled.toBoolean()) {
