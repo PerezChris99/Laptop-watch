@@ -318,6 +318,24 @@ def design_and_python() -> None:
         "test_private_key_envelope_rejects_tampering",
         "test_identity_fails_closed_if_native_keyring_is_unavailable",
     ))
+    require_file("desktop/src-python/laptopwatch/evidence_crypto.py", (
+        "AESGCM", "MAGIC = b\\"LWEV1\\"", "encrypt_stream", "decrypt_to_temp",
+        "encrypted_size", "CHUNK_BYTES", "EvidenceCryptoError",
+    ))
+    require_file("desktop/src-python/laptopwatch/evidence.py", (
+        "get_evidence_key", "materialize_decrypted", "encrypt_file",
+        "_migrate_legacy_plaintext_evidence", "_recover_interrupted_recordings",
+        "photo-{clip_id}.jpg.lwenc", "video-{evidence_id}.mp4.lwenc",
+    ))
+    require_file("desktop/src-python/tests/test_evidence_crypto.py", (
+        "test_multichunk_round_trip_and_size_accounting",
+        "test_corrupt_chunk_and_wrong_identity_fail_authentication",
+        "test_truncation_and_trailing_data_fail_closed",
+    ))
+    require_file("desktop/src-python/tests/test_evidence_lifecycle.py", (
+        "test_legacy_plaintext_photos_and_videos_are_migrated_on_open",
+        "test_interrupted_recording_is_encrypted_on_next_open",
+    ))
     require_file("desktop/src-python/pyproject.toml", (
         "keyring>=25.7,<26", "secretstorage>=3.2,<4",
     ))

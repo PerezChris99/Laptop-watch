@@ -343,8 +343,8 @@ class EvidenceRecorder:
     def _migrate_legacy_plaintext_evidence(self) -> None:
         """Encrypt earlier JPEG/MP4 vault files without dropping customer media."""
         patterns = (
-            (re.compile(r"photo-([0-9a-f]{32})\\.jpg"), "photo", ".jpg"),
-            (re.compile(r"video-([0-9a-f]{32})\\.mp4"), "video", ".mp4"),
+            (re.compile(r"photo-([0-9a-f]{32})\.jpg"), "photo", ".jpg"),
+            (re.compile(r"video-([0-9a-f]{32})\.mp4"), "video", ".mp4"),
         )
         for raw_path in self.directory.iterdir():
             match = None

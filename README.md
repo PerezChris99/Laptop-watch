@@ -85,7 +85,7 @@ unprovisioned external services impose real limits.
 | Verified person incidents | Model-gated local guard and signed incident metadata | Licensed weights, accuracy and false positives |
 | GNSS/recovery | Real gpsd last-seen history, opt-in signed encrypted relay | Receiver, network outage and field testing |
 | Push/notifications | Android owner-gated FCM source + relay token rotation | Firebase provisioning, delivery and Doze |
-| Private local storage | Keychain seed and OP-SQLite SQLCipher configuration | Native encryption, migrations and reinstall behavior |
+| Private local storage | Phone Keychain seed + OP-SQLite SQLCipher cache; desktop OS-keyring-wrapped identity and chunked AES-GCM evidence vault | Native keyring, media migration/recovery, SQLCipher, reinstall, tamper and at-rest acceptance |
 | Commercial distribution | Proprietary source license; tested Paddle webhook/entitlement service (operator-enrolled devices; signed checkout tickets) | Client enforcement, self-service checkout, genuine locks, merchant approval, builds/signing/legal acceptance |
 
 **Source implementation is not equivalent to a passing build.**

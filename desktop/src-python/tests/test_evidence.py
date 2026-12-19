@@ -95,7 +95,9 @@ def test_no_camera_failure_has_no_evidence(tmp_path):
     with pytest.raises(CaptureUnavailable):r.take_photo()
     with pytest.raises(CaptureUnavailable):r.start_recording()
     assert all(c.released for c in cv.cameras)
-    assert list(tmp_path.iterdir())==[]
+    assert list(tmp_path.glob("photo-*.jpg.lwenc")) == []
+    assert list(tmp_path.rglob("video-*.recording.mp4")) == []
+    assert list((tmp_path / ".decrypted").iterdir()) == []
 
 
 def test_no_mp4_encoder_fails_closed(tmp_path):

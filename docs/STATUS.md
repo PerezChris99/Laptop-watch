@@ -14,7 +14,7 @@ and PR #20 (legacy Kotlin app/build retirement). See Git history and
 | Android phone | RN JavaScript UX; Kotlin pinned HTTP, camera QR, evidence, mDNS, consented connectedDevice FGS; optional owner-gated FCM | Gradle build/test/lint, Android 8–current devices, policy and real Wi-Fi |
 | iOS phone | RN JavaScript UX; Swift pinned URLSession, private evidence, Keychain, consent and signed public-CA relay | Xcode/CocoaPods, physical iOS permission/network/media tests, signing |
 | Desktop UI | React/Vite, Tauri/Rust tray, autostart opt-in, single instance, bounded restarts, challenge-proven health | Rust + JS builds, signed installers, Windows/macOS/Linux lifecycle and soak |
-| Desktop engine | Python FastAPI signed pairing/commands, camera, incident model gate, audit, evidence and GNSS | Complete pytest, webcam/MP4/WebRTC/audio, adversarial network and OS |
+| Desktop engine | Python FastAPI signed pairing/commands, camera, incident model gate, audit, GNSS and chunked AES-GCM evidence vault | Complete pytest, keyring/evidence migration, webcam/MP4/WebRTC/audio, adversarial network and OS |
 | Relay/FCM | Owner-provisionable encrypted HTTPS metadata relay; Android FCM registration + rotation | DNS/HTTPS, identity/FCM credentials, delivery, backups, Doze/outage |
 | Persistence | SQLite nonce/replay/history; Keychain phone seeds + SQLCipher mobile cache | Key-loss/reinstall, migration, retention, deletion, backup and tamper tests |
 | Legal/commercial | Proprietary source LICENSE; Paddle-backed billing, operator-invite enrollment, source checkout UI and desktop signed lease enforcement; 21 passing isolated billing tests plus 3 standalone client tests; draft website/privacy/EULA | Actual merchant approval, mobile entitlement/store billing, customer recovery, full checkout sandbox and refund/dispute operations, stores, support |
@@ -52,8 +52,7 @@ independent penetration tests, or certify physical-device behavior.
       24-hour thermal, battery and process stability benchmarks.
 - [ ] Genuine GNSS receiver, opt-in relay DNS/TLS/backups, real Firebase FCM
       and permitted model weights with measured false-positive accuracy.
-- [ ] Commercial issuer public key provisioned and verified signed installer; desktop OS-native secret protection and independent privacy/security
-      assessment, approved signing/updater and recovery strategy.
+- [ ] Commercial issuer public key provisioned and verified signed installer; execute and review desktop OS credential-store protection and encrypted-evidence migration on Windows/macOS/Linux, independent privacy/security assessment, approved signing/updater and recovery strategy.
 - [ ] Owner-approved licensing/legal terms, privacy, disclosure, payment,
       stores and customer support with final distribution sign-off.
 

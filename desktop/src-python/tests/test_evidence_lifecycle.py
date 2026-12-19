@@ -121,3 +121,52 @@ def test_interrupted_recording_is_encrypted_on_next_open(tmp_path):
         assert plain.read_bytes() == b'partial-encoded-video'
     finally:
         plain.unlink(missing_ok=True)
+
+
+def test_legacy_plaintext_photos_and_videos_are_migrated_on_open(tmp_path):
+    photo_id = 'c' * 32
+    video_id = 'd' * 32
+    photo = tmp_path / f'photo-{photo_id}.jpg'
+    video = tmp_path / f'video-{video_id}.mp4'
+    photo_bytes = bytes((0xff, 0xd8)) + b'legacy-photo' + bytes((0xff, 0xd9))
+    video_bytes = b'\\x00\\x00\\x00\\x18ftypmp42' + b'legacy-video'
+    photo.write_bytes(photo_bytes)
+    video.write_bytes(video_bytes)
+
+    recorder = EvidenceRecorder(tmp_path)
+    encrypted_photo = tmp_path / f'photo-{photo_id}.jpg.lwenc'
+    encrypted_video = tmp_path / f'video-{video_id}.mp4.lwenc'
+    assert encrypted_photo.is_file() and encrypted_video.is_file()
+    assert not photo.exists() and not video.exists()
+    photo_plain = recorder.materialize_decrypted('photo', photo_id)
+    video_plain = recorder.materialize_decrypted('video', video_id)
+    try:
+        assert photo_plain.read_bytes() == photo_bytes
+        assert video_plain.read_bytes() == video_bytes
+        assert photo_plain.parent == tmp_path / '.decrypted'
+        assert video_plain.parent == tmp_path / '.decrypted'
+    finally:
+        photo_plain.unlink(missing_ok=True)
+        video_plain.unlink(missing_ok=True)
+
+
+def test_legacy_hardlinked_evidence_fails_closed_without_deleting_original(tmp_path):
+    import os
+    photo_id = 'e' * 32
+    original = tmp_path / f'photo-{photo_id}.jpg'
+    linked = tmp_path / f'photo-{photo_id}.jpg'
+    original.write_bytes(bytes((0xff, 0xd8)) + b'photo' + bytes((0xff, 0xd9)))
+    if not hasattr(os, 'link'):
+        pytest.skip('Hard links unavailable')
+    # The source itself is the evidence path; make a second link elsewhere.
+    outside = tmp_path.parent / (tmp_path.name + '-linked-photo')
+    try:
+        os.link(original, outside)
+    except OSError:
+        pytest.skip('Hard links unavailable on this filesystem')
+    try:
+        with pytest.raises(CaptureUnavailable, match='safely migrated'):
+            EvidenceRecorder(tmp_path)
+        assert original.exists() and outside.exists()
+    finally:
+        outside.unlink(missing_ok=True)
