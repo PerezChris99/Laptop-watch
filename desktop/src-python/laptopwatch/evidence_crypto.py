@@ -54,6 +54,21 @@ def _aad(header: bytes, kind: str, evidence_id: str, counter: int, final: bool) 
     )
 
 
+def _read_full_chunk(source: BinaryIO) -> bytes:
+    """Fill a standard chunk even when a stream returns short intermediate reads."""
+    data = bytearray()
+    while len(data) < CHUNK_BYTES:
+        piece = source.read(CHUNK_BYTES - len(data))
+        if piece is None:
+            raise EvidenceCryptoError("Evidence source returned no read result")
+        if not isinstance(piece, bytes):
+            raise EvidenceCryptoError("Evidence source must return bytes")
+        if not piece:
+            break
+        data.extend(piece)
+    return bytes(data)
+
+
 def encrypt_stream(source: BinaryIO, destination: Path, *,
                    kind: str, evidence_id: str, key: bytes) -> int:
     _validate(kind, evidence_id, key)
@@ -75,11 +90,9 @@ def encrypt_stream(source: BinaryIO, destination: Path, *,
         with os.fdopen(fd, "wb") as output:
             output.write(header)
             while True:
-                chunk = source.read(CHUNK_BYTES)
+                chunk = _read_full_chunk(source)
                 if not chunk:
                     break
-                if not isinstance(chunk, bytes) or len(chunk) > CHUNK_BYTES:
-                    raise EvidenceCryptoError("Evidence source returned an invalid chunk")
                 if counter >= MAX_COUNTER:
                     raise EvidenceCryptoError("Evidence exceeds the supported chunk count")
                 nonce = header[len(MAGIC):] + counter.to_bytes(4, "big")
@@ -179,6 +192,7 @@ def decrypt_to_temp(source_path: Path, *, kind: str, evidence_id: str,
     cipher = AESGCM(key)
     plaintext_size = 0
     counter = 0
+    short_chunk_seen = False
     try:
         with os.fdopen(fd, "wb") as output, source_path.open("rb") as source:
             header = _read_exact(source, len(MAGIC) + PREFIX_BYTES)
@@ -199,6 +213,8 @@ def decrypt_to_temp(source_path: Path, *, kind: str, evidence_id: str,
                     if source.read(1):
                         raise EvidenceCryptoError("Encrypted evidence has trailing data")
                     break
+                if short_chunk_seen:
+                    raise EvidenceCryptoError("Encrypted evidence has data after a partial final chunk")
                 if record_length <= TAG_BYTES or record_length > CHUNK_BYTES + TAG_BYTES:
                     raise EvidenceCryptoError("Encrypted evidence record length is invalid")
                 sealed = _read_exact(source, record_length)
@@ -214,6 +230,7 @@ def decrypt_to_temp(source_path: Path, *, kind: str, evidence_id: str,
                     raise EvidenceCryptoError("Evidence exceeds the maximum supported plaintext size")
                 output.write(plaintext)
                 plaintext_size += len(plaintext)
+                short_chunk_seen = len(plaintext) < CHUNK_BYTES
                 counter += 1
                 if counter >= MAX_COUNTER:
                     raise EvidenceCryptoError("Encrypted evidence exceeds the supported chunk count")

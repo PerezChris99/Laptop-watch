@@ -405,6 +405,9 @@ class EvidenceRecorder:
             if raw_path.stat().st_size == 0:
                 raw_path.unlink(missing_ok=True)
                 continue
+            stat = raw_path.stat()
+            if not 0 < stat.st_size <= self.max_file_bytes:
+                raise CaptureUnavailable("Interrupted recording exceeds the supported recovery size")
             evidence_id = match.group(1)
             destination = self.directory / f"video-{evidence_id}.mp4.lwenc"
             if destination.exists():
