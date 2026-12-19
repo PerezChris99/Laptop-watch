@@ -1,10 +1,11 @@
 // @ts-check
-/** Native SQLite cache: cache ONLY. Keystore owns the Ed25519 seed and no
+/** Native SQLCipher cache: cache ONLY. Keystore owns the Ed25519 seed and no
  * SQLite table may contain an offline lock/alarm/photo/record command.
  */
 import { open } from '@op-engineering/op-sqlite';
 import { LATEST_SCHEMA_VERSION, statementsFor } from './schema.js';
 import { cacheEncryptionKey } from './encryption.js';
+import { isSupportedPreference, isValidPreferenceValue } from './preferences.js';
 
 let connection = null;
 let opening = null;
@@ -19,7 +20,7 @@ export async function database() {
   if (opening) return opening;
   opening = (async () => {
     const encryptionKey = await cacheEncryptionKey();
-    // A distinct name prevents silently reading an earlier plaintext cache.
+    // SQLCipher is enabled in the native package config; no plaintext fallback.
     const db = open({ name: 'laptopwatch-private-v2.sqlite', encryptionKey });
     try {
       await db.execute('PRAGMA foreign_keys=ON');
@@ -84,15 +85,9 @@ export async function loadLastSeen(desktopId) {
   return result.rows[0] || null;
 }
 
-const BOOLEAN_PREFERENCES = new Set([
-  'owner_consent_v1', 'background_opt_in', 'mic_listen_opt_in', 'push_opt_in',
-  'person_auto_snapshot', 'person_auto_record', 'person_auto_alarm',
-]);
-const PREFERENCE_KEYS = new Set([...BOOLEAN_PREFERENCES, 'relay_https_url']);
-
 /** @param {string} key @returns {Promise<string|null>} */
 export async function getPreference(key) {
-  if (!PREFERENCE_KEYS.has(key)) throw new Error('Unsupported preference');
+  if (!isSupportedPreference(key)) throw new Error('Unsupported preference');
   const db = await database();
   const result = await db.execute('SELECT value FROM settings WHERE key = ? LIMIT 1', [key]);
   return result.rows[0]?.value ?? null;
@@ -100,13 +95,7 @@ export async function getPreference(key) {
 
 /** @param {string} key @param {string} value @returns {Promise<void>} */
 export async function setPreference(key, value) {
-  if (!PREFERENCE_KEYS.has(key) || typeof value !== 'string' ||
-      (BOOLEAN_PREFERENCES.has(key) && !['0','1'].includes(value)) ||
-      (key === 'relay_https_url' && value.length > 256) ||
-      (key === 'relay_https_url' && value !== '' &&
-       !/^https:\/\/[a-z0-9][a-z0-9.-]{3,218}[a-z0-9]$/i.test(value))) {
-    throw new Error('Unsupported preference value');
-  }
+  if (!isValidPreferenceValue(key, value)) throw new Error('Unsupported preference value');
   const db = await database();
   await db.execute(
     'INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
