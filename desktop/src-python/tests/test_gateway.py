@@ -1,4 +1,6 @@
 from pathlib import Path
+import os
+import tempfile
 import time
 import uuid
 
@@ -129,22 +131,21 @@ def test_invalid_arm_payload_rejected(gateway):
 def test_signed_photo_mp4_download_and_disarm(gateway, tmp_path):
     """Gateway is safe by default; a paired identity may capture only after arming."""
     from laptopwatch.evidence import VideoResult
-    client, identity, key, ctrl, reg, state = gateway
-
-    class FakeEvidence:
+    client, identity, key, ct    class FakeEvidence:
         max_duration_seconds = 180.0
         def __init__(self):
             self.directory = tmp_path
             self.recording = False
+            self.media = {}
 
         def snapshot(self):
             return b'\\xff\\xd8\\xff\\xd9'
 
         def take_photo(self):
             evidence_id = 'a' * 32
-            filename = f'photo-{evidence_id}.jpg'
-            (self.directory / filename).write_bytes(self.snapshot())
-            return {'id': evidence_id, 'kind': 'photo', 'filename': filename, 'size_bytes': 4}
+            filename = f'photo-{evidence_id}.jpg.lwenc'
+            self.media[('photo', evidence_id)] = self.snapshot()
+            return {'id': evidence_id, 'kind': 'photo', 'filename': filename, 'size_bytes': 64}
 
         def start_recording(self):
             self.recording = True
@@ -153,12 +154,26 @@ def test_signed_photo_mp4_download_and_disarm(gateway, tmp_path):
         def stop_recording(self):
             assert self.recording
             self.recording = False
-            filename = 'video-' + 'b' * 32 + '.mp4'
-            (self.directory / filename).write_bytes(b'test-video')
-            return VideoResult('b' * 32, 3, 10, filename)
+            evidence_id = 'b' * 32
+            filename = f'video-{evidence_id}.mp4.lwenc'
+            self.media[('video', evidence_id)] = b'test-video'
+            return VideoResult(evidence_id, 3, 64, filename)
+
+        def materialize_decrypted(self, kind, evidence_id):
+            data = self.media.get((kind, evidence_id))
+            if data is None:
+                raise CaptureUnavailable('Evidence not found')
+            fd, name = tempfile.mkstemp(suffix='.jpg' if kind == 'photo' else '.mp4')
+            path = Path(name)
+            with os.fdopen(fd, 'wb') as output:
+                output.write(data)
+                output.flush()
+                os.fsync(output.fileno())
+            return path
 
         def stop_if_recording(self):
             self.recording = False
+    self.recording = False
 
     fake = FakeEvidence()
     state.evidence = fake

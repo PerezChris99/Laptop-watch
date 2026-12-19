@@ -77,7 +77,7 @@ def test_failed_mp4_encoder_releases_camera_and_does_not_mark_active(tmp_path):
     assert driver.encoder.released
     assert recorder._thread is None
     assert recorder._capture is None and recorder._writer is None
-    assert list(tmp_path.glob("video-*.mp4")) == []
+    assert list(tmp_path.rglob("video-*.recording.mp4")) == []
 
 
 def test_concurrent_jpeg_saves_are_durable_and_unique(tmp_path):
@@ -85,8 +85,14 @@ def test_concurrent_jpeg_saves_are_durable_and_unique(tmp_path):
     with ThreadPoolExecutor(max_workers=6) as pool:
         records = list(pool.map(recorder.store_photo, [JPEG] * 12))
     assert len({record["id"] for record in records}) == 12
-    assert all((tmp_path / record["filename"]).read_bytes() == JPEG
-               for record in records)
+    for record in records:
+        encrypted = (tmp_path / record["filename"]).read_bytes()
+        assert b'actual-photo-bytes' not in encrypted
+        plain = recorder.materialize_decrypted('photo', record["id"])
+        try:
+            assert plain.read_bytes() == JPEG
+        finally:
+            plain.unlink(missing_ok=True)
     assert recorder.storage_policy.usage().files == 12
 
 
@@ -95,6 +101,23 @@ def test_fsync_failure_removes_partial_photo(tmp_path, monkeypatch):
     def broken_fsync(_fd):
         raise OSError("disk write failed")
     monkeypatch.setattr("laptopwatch.evidence.os.fsync", broken_fsync)
-    with pytest.raises(OSError):
+    with pytest.raises(CaptureUnavailable, match="securely store"):
         recorder.store_photo(JPEG)
-    assert list(tmp_path.glob("photo-*.jpg")) == []
+    assert list(tmp_path.glob("photo-*.jpg.lwenc")) == []
+
+
+def test_interrupted_recording_is_encrypted_on_next_open(tmp_path):
+    pending = tmp_path / '.pending'
+    pending.mkdir()
+    raw = pending / ('video-' + 'a' * 32 + '.recording.mp4')
+    raw.write_bytes(b'partial-encoded-video')
+    recorder = EvidenceRecorder(tmp_path)
+    final = tmp_path / ('video-' + 'a' * 32 + '.mp4.lwenc')
+    assert final.is_file()
+    assert not raw.exists()
+    assert not pending.exists()
+    plain = recorder.materialize_decrypted('video', 'a' * 32)
+    try:
+        assert plain.read_bytes() == b'partial-encoded-video'
+    finally:
+        plain.unlink(missing_ok=True)

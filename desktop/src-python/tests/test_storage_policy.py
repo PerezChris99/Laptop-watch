@@ -11,7 +11,7 @@ from laptopwatch.identity import initialize_identity, get_audit_key
 
 
 def make_photo(root, content=b'abc'):
-    file = root / f'photo-{uuid.uuid4().hex}.jpg'
+    file = root / f'photo-{uuid.uuid4().hex}.jpg.lwenc'
     file.write_bytes(content)
     return file
 
@@ -29,7 +29,7 @@ def test_quota_counts_only_regular_evidence(tmp_path):
 
 def test_explicit_purge_preserves_symlink_unknown_and_active(tmp_path):
     old = make_photo(tmp_path)
-    active = tmp_path / f'video-{uuid.uuid4().hex}.mp4'
+    active = tmp_path / f'video-{uuid.uuid4().hex}.mp4.lwenc'
     active.write_bytes(b'active')
     secret = tmp_path / 'critical.txt'
     secret.write_text('never touch')
