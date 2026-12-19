@@ -416,7 +416,7 @@ class Store:
         with self.tx() as db:
             if self.is_closed(account_id):
                 raise ValueError('closed account')
-            db.execute('INSERT INTO devices(id,account_id,public_key) VALUES (?,?,?)'
+            db.execute('INSERT INTO devices(id,account_id,public_key) VALUES (?,?,?)',
                        (strict_uuid(device_id), strict_uuid(account_id), public_key))
 
     def revoke_device(self, account_id: str, device_id: str):
