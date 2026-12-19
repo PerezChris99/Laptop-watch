@@ -177,6 +177,16 @@ def test_signed_photo_mp4_download_and_disarm(gateway, tmp_path):
     assert clip.json()['frames'] == 3
     mp4 = signed(client, identity, key, 'GET', '/api/evidence/video/' + 'b' * 32)
     assert mp4.status_code == 200 and mp4.content == b'test-video'
+    SignedAuditLog.verify(state.audit.path, state.audit.private_key.public_key())
+    audit_events = [__import__('json').loads(line)['event']
+                    for line in Path(state.audit.path).read_text().splitlines()]
+    downloads = [event['metadata'] for event in audit_events
+                 if event['action'] == 'evidence_access' and
+                 event['metadata'].get('operation') == 'download_authorized']
+    assert downloads == [
+        {'operation': 'download_authorized', 'evidence_id': 'a' * 32, 'kind': 'photo'},
+        {'operation': 'download_authorized', 'evidence_id': 'b' * 32, 'kind': 'video'},
+    ]
     assert signed(client, identity, key, 'POST', '/api/config/armed', b'{"armed":false}').status_code == 200
     assert signed(client, identity, key, 'POST', '/api/camera/photo').status_code == 409
 
