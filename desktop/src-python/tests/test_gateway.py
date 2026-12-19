@@ -213,6 +213,11 @@ def test_evidence_inventory_requires_auth_and_returns_real_metadata(gateway, tmp
     assert items[0]['kind'] == 'photo'
     assert items[0]['id'] == photo['id']
     assert items[0]['size_bytes'] == photo['size_bytes']
+    SignedAuditLog.verify(state.audit.path, state.audit.private_key.public_key())
+    audit_rows = [__import__('json').loads(line)['event']
+                  for line in Path(state.audit.path).read_text().splitlines()]
+    access = [row for row in audit_rows if row['action'] == 'evidence_access']
+    assert access[-1]['metadata'] == {'operation': 'list', 'item_count': '1'}
     registry.revoke(identity)
     assert signed(client, identity, key, 'GET', '/api/evidence/list').status_code == 401
 

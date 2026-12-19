@@ -435,6 +435,8 @@ def create_app(state: GatewayState) -> FastAPI:
         if state.evidence is None:
             raise HTTPException(status_code=503, detail="Evidence store not configured")
         records = await asyncio.to_thread(state.evidence.list_evidence, limit=100)
+        state.audit.append("evidence_access", request.state.paired_device, result="success",
+                           metadata={"operation": "list", "item_count": str(len(records))})
         return {"items": records, "limit": 100}
 
     @app.get("/api/evidence/{kind}/{evidence_id}")
@@ -450,6 +452,9 @@ def create_app(state: GatewayState) -> FastAPI:
         path = state.evidence.directory / filename
         if not path.is_file() or path.is_symlink():
             raise HTTPException(status_code=404, detail="Evidence not found")
+        state.audit.append("evidence_access", request.state.paired_device, result="success",
+                           metadata={"operation": "download_authorized",
+                                     "evidence_id": evidence_id, "kind": kind})
         return FileResponse(
             path,
             media_type="image/jpeg" if kind == "photo" else "video/mp4",
