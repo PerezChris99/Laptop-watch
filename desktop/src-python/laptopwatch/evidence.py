@@ -328,7 +328,7 @@ class EvidenceRecorder:
         if pending.is_symlink() or not pending.is_dir():
             raise CaptureUnavailable("Pending evidence directory is unsafe")
         for raw_path in pending.iterdir():
-            match = re.fullmatch(r"video-([0-9a-f]{32})\\.recording\\.mp4", raw_path.name)
+            match = re.fullmatch(r"video-([0-9a-f]{32})\.recording\.mp4", raw_path.name)
             if match is None:
                 continue
             if raw_path.is_symlink() or not raw_path.is_file():
