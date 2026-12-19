@@ -8,10 +8,21 @@ export default [
   {
     files: ['**/*.js', '**/*.jsx'],
     languageOptions: {
-      ecmaVersion: 2024, sourceType: 'module',
+      ecmaVersion: 2024,
+      sourceType: 'module',
       parserOptions: { ecmaFeatures: { jsx: true } },
-      globals: { globalThis: 'readonly', URL: 'readonly', URLSearchParams: 'readonly', Buffer: 'readonly', Text: 'readonly',
-        Date: 'readonly', setInterval: 'readonly', clearInterval: 'readonly',\n        setTimeout: 'readonly', clearTimeout: 'readonly' },
+      globals: {
+        globalThis: 'readonly',
+        URL: 'readonly',
+        URLSearchParams: 'readonly',
+        Buffer: 'readonly',
+        Text: 'readonly',
+        Date: 'readonly',
+        setInterval: 'readonly',
+        clearInterval: 'readonly',
+        setTimeout: 'readonly',
+        clearTimeout: 'readonly',
+      },
     },
     plugins: { react, 'react-native': reactNative, security },
     rules: {
