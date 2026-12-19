@@ -151,6 +151,7 @@ def native_contract() -> None:
         "mobile/src/App.jsx": (
             "await purgePrivateEvidence()", "await clearCachedAlerts(", "reconcilePushOnForeground",
             "closeCommercialAccount", "Permanently close commercial account",
+            "state !== 'active' && selectedMedia",
         ),
         "mobile/android/app/build.gradle": (
             "laptopwatchFcmEnabled", "google-services.json",
@@ -216,8 +217,9 @@ def native_contract() -> None:
     require_file("mobile/.gitignore", (
         "**/google-services.json", "**/GoogleService-Info.plist",
     ))
-    if (ROOT / ".github/workflows").exists():
-        ERRORS.append("GitHub Actions workflows are disabled by owner policy")
+    # CI is now part of the source contract; verify all platform suites are present.
+    for workflow in ("ci-python.yml", "ci-mobile.yml", "ci-desktop.yml", "ci-rust.yml"):
+        require_file(f".github/workflows/{workflow}", ("pull_request:", "workflow_dispatch:"))
     # Owner explicitly approved proprietary licensing of original source.
     require_file("LICENSE", ("Proprietary Software License Notice", "Third-party components"))
 
@@ -328,13 +330,13 @@ def design_and_python() -> None:
     ))
     require_file("desktop/src-python/laptopwatch/evidence_crypto.py", (
         "AESGCM", "LWEV1", "PREFIX_BYTES = 12", "_nonce", "encrypt_stream", "decrypt_to_temp",
-        "encrypted_size", "CHUNK_BYTES", "EvidenceCryptoError",
+        "encrypted_size", "CHUNK_BYTES", "EvidenceCryptoError", "nonce = _nonce(prefix, counter)",
     ))
     require_file("desktop/src-python/laptopwatch/evidence.py", (
         "get_evidence_key", "materialize_decrypted", "encrypt_file",
-        "nonce = _nonce(prefix, counter)",
         "_migrate_legacy_plaintext_evidence", "_recover_interrupted_recordings",
-        "encrypted_size(self.max_file_bytes)", "photo-{clip_id}.jpg.lwenc",
+        "encrypted_size(len(jpeg))", "encrypted_size(current_size)",
+        "photo-{clip_id}.jpg.lwenc",
         "video-{evidence_id}.mp4.lwenc", "Evidence directory must not be a symlink",
     ))
     require_file("desktop/src-python/tests/test_evidence_crypto.py", (
