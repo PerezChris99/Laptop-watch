@@ -63,6 +63,9 @@ class EvidenceRecorder:
         self.max_duration_seconds = min(max(1.0, float(max_duration_seconds)), 300.0)
         self.max_file_bytes = 128 * 1024 * 1024  # plaintext bound for individual evidence clips
         self.storage_policy = EvidenceStoragePolicy(self.directory, limit_bytes=max_total_bytes)
+        self._decrypt_dir = self.directory / ".decrypted"
+        self._prepare_private_decrypt_directory()
+        self._migrate_legacy_plaintext_evidence()
         self._recover_interrupted_recordings()
 
     @property
@@ -320,6 +323,69 @@ class EvidenceRecorder:
                 raise CaptureUnavailable("Video has no completed frames")
             return result
 
+    def _prepare_private_decrypt_directory(self) -> None:
+        self._decrypt_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if self._decrypt_dir.is_symlink() or not self._decrypt_dir.is_dir():
+            raise CaptureUnavailable("Private evidence download directory is unsafe")
+        if os.name == "posix":
+            self._decrypt_dir.chmod(0o700)
+        # A process crash can leave a plaintext download behind. Do not delete
+        # another active operation's file; only reap files older than one hour.
+        cutoff = time.time() - 3600
+        for item in self._decrypt_dir.iterdir():
+            try:
+                if (item.is_file() and not item.is_symlink() and
+                        item.stat().st_mtime < cutoff):
+                    item.unlink(missing_ok=True)
+            except OSError:
+                continue
+
+    def _migrate_legacy_plaintext_evidence(self) -> None:
+        """Encrypt earlier JPEG/MP4 vault files without dropping customer media."""
+        patterns = (
+            (re.compile(r"photo-([0-9a-f]{32})\\.jpg"), "photo", ".jpg"),
+            (re.compile(r"video-([0-9a-f]{32})\\.mp4"), "video", ".mp4"),
+        )
+        for raw_path in self.directory.iterdir():
+            match = None
+            kind = ""
+            extension = ""
+            for pattern, candidate_kind, candidate_extension in patterns:
+                match = pattern.fullmatch(raw_path.name)
+                if match:
+                    kind, extension = candidate_kind, candidate_extension
+                    break
+            if match is None:
+                continue
+            if raw_path.is_symlink() or not raw_path.is_file():
+                raise CaptureUnavailable("Legacy evidence path is unsafe; migration stopped")
+            stat = raw_path.stat()
+            if stat.st_nlink != 1 or not 1 <= stat.st_size <= self.max_file_bytes:
+                raise CaptureUnavailable("Legacy evidence cannot be safely migrated; migration stopped")
+            evidence_id = match.group(1)
+            encrypted_path = self.directory / f"{kind}-{evidence_id}{extension}.lwenc"
+            if encrypted_path.exists():
+                try:
+                    verified = decrypt_to_temp(
+                        encrypted_path, kind=kind, evidence_id=evidence_id,
+                        key=self._encryption_key, temp_dir=self._decrypt_dir,
+                        max_plaintext_bytes=self.max_file_bytes,
+                    )
+                    verified.unlink(missing_ok=True)
+                except EvidenceCryptoError as exc:
+                    raise CaptureUnavailable("Existing encrypted evidence failed migration validation") from exc
+            else:
+                try:
+                    encrypt_file(
+                        raw_path, encrypted_path, kind=kind, evidence_id=evidence_id,
+                        key=self._encryption_key,
+                    )
+                except (EvidenceCryptoError, OSError) as exc:
+                    raise CaptureUnavailable(
+                        "Legacy evidence encryption failed; the desktop gateway is not started"
+                    ) from exc
+            raw_path.unlink(missing_ok=True)
+
     def _recover_interrupted_recordings(self) -> None:
         """Encrypt validly named bytes left by a process crash before startup."""
         pending = self.directory / ".pending"
@@ -343,7 +409,8 @@ class EvidenceRecorder:
                 try:
                     verified = decrypt_to_temp(
                         destination, kind="video", evidence_id=evidence_id,
-                        key=self._encryption_key,
+                        key=self._encryption_key, temp_dir=self._decrypt_dir,
+                        max_plaintext_bytes=self.max_file_bytes,
                     )
                     verified.unlink(missing_ok=True)
                 except EvidenceCryptoError as exc:
@@ -377,7 +444,8 @@ class EvidenceRecorder:
             try:
                 return decrypt_to_temp(
                     encrypted_path, kind=kind, evidence_id=evidence_id,
-                    key=self._encryption_key,
+                    key=self._encryption_key, temp_dir=self._decrypt_dir,
+                    max_plaintext_bytes=self.max_file_bytes,
                 )
             except EvidenceCryptoError as exc:
                 raise CaptureUnavailable("Evidence failed authenticated decryption") from exc

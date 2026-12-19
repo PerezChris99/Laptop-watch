@@ -142,14 +142,27 @@ def _read_exact(source: BinaryIO, amount: int) -> bytes:
 
 
 def decrypt_to_temp(source_path: Path, *, kind: str, evidence_id: str,
-                    key: bytes) -> Path:
+                    key: bytes, temp_dir: Path | None = None,
+                    max_plaintext_bytes: int = 128 * 1024 * 1024) -> Path:
     """Fully authenticate evidence before returning a private plaintext file."""
     _validate(kind, evidence_id, key)
+    if type(max_plaintext_bytes) is not int or max_plaintext_bytes < 1:
+        raise EvidenceCryptoError("Invalid plaintext evidence limit")
     source_path = Path(source_path)
     if source_path.is_symlink() or not source_path.is_file():
         raise EvidenceCryptoError("Encrypted evidence is missing or unsafe")
+    if source_path.stat().st_size > encrypted_size(max_plaintext_bytes):
+        raise EvidenceCryptoError("Encrypted evidence exceeds the maximum supported size")
+    output_dir = Path(temp_dir) if temp_dir is not None else source_path.parent
+    output_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if output_dir.is_symlink() or not output_dir.is_dir():
+        raise EvidenceCryptoError("Private evidence temporary directory is unsafe")
+    if os.name == "posix":
+        os.chmod(output_dir, 0o700)
     fd, temp_name = tempfile.mkstemp(
-        prefix="laptopwatch-evidence-", suffix=".jpg" if kind == "photo" else ".mp4"
+        prefix="laptopwatch-evidence-",
+        suffix=".jpg" if kind == "photo" else ".mp4",
+        dir=output_dir,
     )
     temp_path = Path(temp_name)
     if os.name == "posix":
@@ -188,6 +201,8 @@ def decrypt_to_temp(source_path: Path, *, kind: str, evidence_id: str,
                     raise EvidenceCryptoError("Encrypted evidence chunk failed authentication") from exc
                 if not plaintext or len(plaintext) > CHUNK_BYTES:
                     raise EvidenceCryptoError("Encrypted evidence chunk is invalid")
+                if plaintext_size + len(plaintext) > max_plaintext_bytes:
+                    raise EvidenceCryptoError("Evidence exceeds the maximum supported plaintext size")
                 output.write(plaintext)
                 plaintext_size += len(plaintext)
                 counter += 1
