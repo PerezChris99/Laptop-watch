@@ -33,6 +33,19 @@ Webcam/video frames; microphone/audio; laptop OS lock authority; paired public k
 - **Audit tampering:** append-only records with chained hash and MAC/signature, fsync, external export checkpoint. Hash chain alone is not proof against rewriting by privileged local users.
 - **Unsafe capture:** camera access only while armed/explicit session active; release on disarm and OS privacy indicators never bypassed.
 
+## Desktop private key storage
+
+The current source wraps the desktop audit and TLS private keys using
+AES-256-GCM, with the wrapping key stored in a native OS credential store.
+Supported backends are Windows Credential Locker, macOS Keychain, and Linux
+Secret Service/KWallet. The implementation deliberately fails closed if the
+native backend is unavailable. A short-lived TLS key file is still required
+by the current Uvicorn SSL loader during gateway runtime and is removed on
+normal shutdown. This is not equivalent to keeping the key entirely in memory.
+It also does not protect against malware or an administrator controlling the
+logged-in OS account. Native builds, backend access-control behaviour,
+migration, key loss and crash cleanup need platform-specific tests.
+
 ## Explicit non-goals / residual risks
 
 Not protected against physical theft, a compromised operating system/administrator, a modified kernel, malicious person with user login, malicious camera firmware, a compromised TURN/signaling server causing denial of service, or a user who deliberately records unlawfully. Full-disk encryption, OS passwords, updates and physical security remain user responsibilities. No cryptographic scheme makes stolen data recoverable if the only copy was on the stolen laptop.

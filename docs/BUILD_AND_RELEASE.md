@@ -48,6 +48,32 @@ camera capture/disarm, JEPG and MP4 decode, encrypted location storage,
 tamper detection, TLS redirect refusal, remote report idempotency, role
 separation and owner deletion. A passing simulated test is not a device test.
 
+## Desktop private identity protection
+
+The desktop stores its long-lived audit-signing and TLS private keys as
+AES-256-GCM encrypted envelopes. The wrapping key is kept in a supported
+native credential store: Windows Credential Locker, macOS Keychain, or Linux
+Secret Service/KWallet. The service fails closed when the supported native
+backend cannot be opened; it must never fall back to plaintext files or a
+third-party file-based keyring.
+
+Existing installations with the legacy `audit_key.pem` and `tls_key.pem`
+files are migrated after both encrypted envelopes have been written and
+successfully reopened. The old PEM files are then removed. Preserve the
+user's OS credential-store contents during device migration and restore:
+losing the wrapping-key entry makes encrypted identity keys unusable.
+
+Uvicorn currently needs a key file to initialize TLS, so the sidecar creates
+a short-lived owner-only temporary TLS key file while the gateway is running
+and removes it during normal shutdown. Abrupt process termination may leave
+that temporary file for manual cleanup. This does not make a running
+compromised OS safe.
+
+Python keyring backend requirements differ by platform. Linux Secret Service
+requires a working user session service; KWallet may require system DBus
+packages. A headless Linux installation without an unlocked native keyring
+must be treated as unsupported rather than silently downgraded.
+
 ## 3. Android build and release gates
 
 After bootstrapping the standard Gradle wrapper or using Gradle 9.3.1:
