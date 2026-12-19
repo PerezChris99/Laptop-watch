@@ -60,6 +60,9 @@ def main(argv: list[str] | None = None) -> int:
     billing.add_argument('--confirm-account-id', default=None, help='must exactly match account UUID (close)')
     sub.add_parser('incidents', help='list recent verified person incidents')
     sub.add_parser('clear-incidents', help='delete local incident metadata (not media)')
+    purge = sub.add_parser('purge-evidence', help='owner-only purge of evidence older than a chosen age')
+    purge.add_argument('--retention-days', type=int, required=True,
+                       help='delete evidence older than this many days (1..3650)')
 
     pair = sub.add_parser('pair', help='local, physical approval only')
     pair.add_argument('--device-id', required=True)
@@ -164,6 +167,22 @@ def main(argv: list[str] | None = None) -> int:
                     print(json.dumps({'deleted':store.clear()}))
             finally:
                 store.close()
+            return 0
+        if args.command == 'purge-evidence':
+            if not 1 <= args.retention_days <= 3650:
+                parser.error('--retention-days must be between 1 and 3650')
+            recorder = EvidenceRecorder(state_dir / 'evidence')
+            removed = recorder.purge_expired(retention_days=args.retention_days)
+            SignedAuditLog(state_dir / 'audit.jsonl', get_audit_key(state_dir)).append(
+                'evidence_purge', 'local_owner', result='success', metadata={
+                    'retention_days': str(args.retention_days),
+                    'files_removed': str(removed),
+                })
+            print(json.dumps({
+                'retention_days': args.retention_days,
+                'files_removed': removed,
+                'secure_erasure': False,
+            }))
             return 0
         if args.command == 'pair':
             try:

@@ -300,7 +300,7 @@ export default function App () {
             <input id="evidenceRetentionDays" type="number" min="1" max="3650"
               value={evidenceRetentionDays}
               onChange={event => setEvidenceRetentionDays(event.target.value)} />
-            <button className="danger" disabled={!ready || !protecting || !!busy ||
+            <button className="danger" disabled={!ready || !!busy ||
               !/^\d+$/.test(evidenceRetentionDays) || Number(evidenceRetentionDays) < 1 ||
               Number(evidenceRetentionDays) > 3650}
               onClick={() => execute('purge-evidence', async () => {
@@ -311,7 +311,7 @@ export default function App () {
                 setMessage(`${result.files_removed} evidence file(s) deleted. This is ordinary filesystem deletion, not secure erasure.`)
                 await refresh()
               })}>Purge expired evidence</button>
-            {!protecting && <p className="muted">Start the desktop gateway to perform maintenance safely alongside the active evidence recorder.</p>}
+            <p className="muted">When the gateway is active, cleanup uses its private owner channel and protects an ongoing recording. When it is stopped, cleanup runs locally without opening a network listener.</p>
           </div>
           <p className="muted">Evidence remains on this laptop. Export or share manually only with the permission of affected people.</p>
         </>}

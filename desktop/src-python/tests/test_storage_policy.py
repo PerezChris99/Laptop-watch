@@ -2,8 +2,12 @@ from pathlib import Path
 import os
 import time
 import uuid
+import json
 import pytest
 from laptopwatch.storage_policy import EvidenceStoragePolicy, StorageLimitExceeded
+from laptopwatch.audit import SignedAuditLog
+from laptopwatch.cli import main
+from laptopwatch.identity import initialize_identity, get_audit_key
 
 
 def make_photo(root, content=b'abc'):
@@ -53,3 +57,21 @@ def test_purge_does_not_remove_recent_or_unknown_and_rejects_invalid(tmp_path):
         with pytest.raises(ValueError): q.purge_expired(days=val)
     for val in [0, -1, True, 9]:
         with pytest.raises(ValueError): EvidenceStoragePolicy(tmp_path, limit_bytes=val)
+
+
+def test_owner_cli_purges_old_evidence_and_audits_the_action(tmp_path, capsys):
+    state_dir = tmp_path / 'state'
+    initialize_identity(state_dir)
+    evidence_dir = state_dir / 'evidence'
+    evidence_dir.mkdir()
+    old = make_photo(evidence_dir)
+    timestamp = time.time() - 60 * 86400
+    os.utime(old, (timestamp, timestamp))
+
+    assert main([
+        '--state-dir', str(state_dir), 'purge-evidence', '--retention-days', '30',
+    ]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result == {'retention_days': 30, 'files_removed': 1, 'secure_erasure': False}
+    assert not old.exists()
+    SignedAuditLog.verify(state_dir / 'audit.jsonl', get_audit_key(state_dir).public_key())

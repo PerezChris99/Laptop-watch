@@ -305,6 +305,7 @@ async fn owner_post_json(secret: &str, path: &str, body: &str) -> Result<String,
 
 #[tauri::command]
 async fn purge_expired_evidence(
+    app: AppHandle,
     retention_days: u32,
     state: State<'_, CompanionState>,
 ) -> Result<String, String> {
@@ -313,14 +314,18 @@ async fn purge_expired_evidence(
     }
     let running = state.0.lock().map_err(|_| "Process state unavailable")?.is_some();
     if !running {
-        return Err("Start the signed desktop gateway before purging evidence".into());
+        // No active recorder exists when the gateway is stopped, so the
+        // owner can run the same audited cleanup without opening a listener.
+        return run_cli(&app, "purge-evidence", vec![
+            "--retention-days".into(), retention_days.to_string(),
+        ]).await;
     }
     let secret = state.6.lock().map_err(|_| "Health secret unavailable")?
         .clone().ok_or("Owner maintenance channel unavailable")?;
     if !authenticated_health_probe(&secret).await {
         return Err("Authenticated desktop gateway is unavailable".into());
     }
-    let body = format!("{{\"retention_days\":{retention_days}}}");
+    let body = format!("{{\\"retention_days\\":{retention_days}}}");
     owner_post_json(&secret, "/evidence/purge", &body).await
 }
 
