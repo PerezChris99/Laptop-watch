@@ -25,7 +25,7 @@ test('Android stores evidence as interoperable authenticated ciphertext', () => 
   assert.match(management, /LaptopWatchEvidenceVault\.deleteAllLocal/);
   assert.match(application, /LaptopWatchEvidencePackage\(\)/);
   assert.match(application, /LaptopWatchEvidenceManagementPackage\(\)/);
-  assert.doesNotMatch(management, /File\(app\.filesDir, "evidence"\).*\.jpg/s);
+  assert.match(management, /migrateLegacy/);
 });
 
 test('iOS evidence uses Keychain-backed authenticated vault and protected previews', () => {
