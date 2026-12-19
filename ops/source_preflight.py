@@ -325,7 +325,8 @@ def design_and_python() -> None:
     require_file("desktop/src-python/laptopwatch/evidence.py", (
         "get_evidence_key", "materialize_decrypted", "encrypt_file",
         "_migrate_legacy_plaintext_evidence", "_recover_interrupted_recordings",
-        "photo-{clip_id}.jpg.lwenc", "video-{evidence_id}.mp4.lwenc",
+        "encrypted_size(self.max_file_bytes)", "photo-{clip_id}.jpg.lwenc",
+        "video-{evidence_id}.mp4.lwenc", "Evidence directory must not be a symlink",
     ))
     require_file("desktop/src-python/tests/test_evidence_crypto.py", (
         "test_multichunk_round_trip_and_size_accounting",

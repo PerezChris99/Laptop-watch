@@ -169,3 +169,26 @@ def test_legacy_hardlinked_evidence_fails_closed_without_deleting_original(tmp_p
         assert original.exists() and outside.exists()
     finally:
         outside.unlink(missing_ok=True)
+
+
+def test_legacy_media_migration_preserves_original_when_encryption_fails(tmp_path, monkeypatch):
+    from laptopwatch import evidence as evidence_module
+    photo_id = 'f' * 32
+    raw = tmp_path / f'photo-{photo_id}.jpg'
+    original_bytes = bytes((0xff, 0xd8)) + b'legacy' + bytes((0xff, 0xd9))
+    raw.write_bytes(original_bytes)
+    original_encrypt = evidence_module.encrypt_file
+    def fail_encrypt(*args, **kwargs):
+        raise OSError('disk full')
+    monkeypatch.setattr(evidence_module, 'encrypt_file', fail_encrypt)
+    with pytest.raises(CaptureUnavailable, match='Legacy evidence encryption failed'):
+        EvidenceRecorder(tmp_path)
+    assert raw.is_file()
+    monkeypatch.setattr(evidence_module, 'encrypt_file', original_encrypt)
+    recorder = EvidenceRecorder(tmp_path)
+    assert not raw.exists()
+    plain = recorder.materialize_decrypted('photo', photo_id)
+    try:
+        assert plain.read_bytes() == original_bytes
+    finally:
+        plain.unlink(missing_ok=True)

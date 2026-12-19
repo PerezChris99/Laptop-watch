@@ -44,7 +44,11 @@ class EvidenceRecorder:
     def __init__(self, directory: str | Path, *, cv2_module: Any | None = None,
                  max_duration_seconds: float = 180.0, max_total_bytes: int = 2 * 1024**3):
         self.directory = Path(directory)
+        if self.directory.is_symlink():
+            raise CaptureUnavailable("Evidence directory must not be a symlink")
         self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if not self.directory.is_dir() or self.directory.is_symlink():
+            raise CaptureUnavailable("Evidence directory is not a safe directory")
         self._encryption_key = get_evidence_key(self.directory.parent)
         if os.name == "posix":
             self.directory.chmod(0o700)
@@ -383,6 +387,12 @@ class EvidenceRecorder:
                         raw_path, encrypted_path, kind=kind, evidence_id=evidence_id,
                         key=self._encryption_key,
                     )
+                    verified = decrypt_to_temp(
+                        encrypted_path, kind=kind, evidence_id=evidence_id,
+                        key=self._encryption_key, temp_dir=self._decrypt_dir,
+                        max_plaintext_bytes=self.max_file_bytes,
+                    )
+                    verified.unlink(missing_ok=True)
                 except (EvidenceCryptoError, OSError) as exc:
                     raise CaptureUnavailable(
                         "Legacy evidence encryption failed; the desktop gateway is not started"
@@ -427,6 +437,12 @@ class EvidenceRecorder:
                         raw_path, destination, kind="video", evidence_id=evidence_id,
                         key=self._encryption_key,
                     )
+                    verified = decrypt_to_temp(
+                        destination, kind="video", evidence_id=evidence_id,
+                        key=self._encryption_key, temp_dir=self._decrypt_dir,
+                        max_plaintext_bytes=self.max_file_bytes,
+                    )
+                    verified.unlink(missing_ok=True)
                 except (EvidenceCryptoError, OSError) as exc:
                     raise CaptureUnavailable(
                         "Could not secure an interrupted recording; the gateway is not started"
@@ -447,6 +463,8 @@ class EvidenceRecorder:
         with self._lock:
             if encrypted_path.is_symlink() or not encrypted_path.is_file():
                 raise CaptureUnavailable("Evidence not found")
+            if encrypted_path.stat().st_nlink != 1:
+                raise CaptureUnavailable("Evidence file has an unsafe hard-link count")
             try:
                 return decrypt_to_temp(
                     encrypted_path, kind=kind, evidence_id=evidence_id,

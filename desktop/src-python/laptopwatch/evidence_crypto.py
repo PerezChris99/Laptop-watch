@@ -86,6 +86,8 @@ def encrypt_stream(source: BinaryIO, destination: Path, *,
     if destination.exists() or destination.is_symlink():
         raise EvidenceCryptoError("Evidence destination already exists")
     destination.parent.mkdir(parents=True, exist_ok=True)
+    if destination.parent.is_symlink() or not destination.parent.is_dir():
+        raise EvidenceCryptoError("Evidence destination directory is unsafe")
     fd, temp_name = tempfile.mkstemp(
         prefix=".laptopwatch-evidence-", suffix=".tmp", dir=destination.parent
     )
@@ -125,7 +127,10 @@ def encrypt_stream(source: BinaryIO, destination: Path, *,
             output.write(final_tag)
             output.flush()
             os.fsync(output.fileno())
-        os.replace(temp_path, destination)
+        # Hard-link publication is atomic and cannot overwrite a file that
+        # appeared after the initial check (unlike os.replace).
+        os.link(temp_path, destination)
+        temp_path.unlink(missing_ok=True)
         if os.name == "posix":
             os.chmod(destination, 0o600)
         return destination.stat().st_size

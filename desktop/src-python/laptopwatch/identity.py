@@ -78,7 +78,7 @@ def _get_keyring_api():
     if not supported:
         raise RuntimeError(
             "LaptopWatch requires Windows Credential Locker, macOS Keychain, "
-            "or Linux Secret Service/KWallet; insecure keyring backends are refused"
+            "or Linux Secret Service; insecure keyring backends are refused"
         )
     return keyring
 
