@@ -706,6 +706,14 @@ def create_app(*, db_path: str, webhook_secret: str, checkout_secret: str,
     now = clock or (lambda: int(time.time()))
     store = Store(db_path)
     app = FastAPI(title='LaptopWatch Billing (operator-provisioned)', docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.middleware("http")
+    async def private_response_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
     app.state.store = store
     api_limiter = RequestRateLimiter(maximum=120, window_seconds=60)
     webhook_limiter = RequestRateLimiter(maximum=600, window_seconds=60)

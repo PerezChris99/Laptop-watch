@@ -42,7 +42,7 @@ class YoloxNanoDetector:
         if not required_sha256 or len(required_sha256)!=64 or any(c not in "0123456789abcdef" for c in required_sha256):
             raise DetectorUnavailable("Person model requires an owner-approved SHA256 pin")
         if sha256(self.model_path.read_bytes()).hexdigest()!=required_sha256:
-            raise DetectorUnavailable("Person detector model hash mismatch")
+            raise DetectorUnavailable("Person detector SHA256 hash mismatch")
         if not 0.1<=confidence<=0.95:
             raise ValueError("Confidence threshold outside safe range")
         try:
