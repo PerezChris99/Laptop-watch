@@ -324,6 +324,7 @@ def design_and_python() -> None:
     ))
     require_file("desktop/src-python/laptopwatch/evidence.py", (
         "get_evidence_key", "materialize_decrypted", "encrypt_file",
+        "nonce = _nonce(prefix, counter)",
         "_migrate_legacy_plaintext_evidence", "_recover_interrupted_recordings",
         "encrypted_size(self.max_file_bytes)", "photo-{clip_id}.jpg.lwenc",
         "video-{evidence_id}.mp4.lwenc", "Evidence directory must not be a symlink",

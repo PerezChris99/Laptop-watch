@@ -203,8 +203,9 @@ def test_legacy_duplicate_encrypted_media_mismatch_preserves_original(tmp_path):
     encrypted = tmp_path / f'photo-{photo_id}.jpg.lwenc'
     raw.write_bytes(raw_bytes)
     # The same ID already has a valid encrypted file, but it is not the legacy original.
+    from laptopwatch import evidence as evidence_module
     encrypt_bytes(different_bytes, encrypted, kind='photo', evidence_id=photo_id,
-                  key=__import__('laptopwatch.identity', fromlist=['get_evidence_key']).get_evidence_key(tmp_path))
+                  key=evidence_module.get_evidence_key(tmp_path))
     with pytest.raises(CaptureUnavailable, match='differ'):
         EvidenceRecorder(tmp_path)
     assert raw.read_bytes() == raw_bytes
