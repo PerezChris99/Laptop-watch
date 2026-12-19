@@ -586,15 +586,16 @@ def create_app(*, db_path: str, webhook_secret: str, checkout_secret: str,
     app = FastAPI(title='LaptopWatch Billing (operator-provisioned)', docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store = store
     limiter = RequestRateLimiter(maximum=120, window_seconds=60)
+    webhook_limiter = RequestRateLimiter(maximum=600, window_seconds=60)
     app.state.request_limiter = limiter
+    app.state.webhook_request_limiter = webhook_limiter
 
     @app.middleware('http')
     async def bound_public_requests(request: Request, call_next):
         # The socket peer is used; forwarded headers are not trusted here.
         peer = request.client.host if request.client else 'unknown'
-        maximum = 600 if request.url.path == '/webhooks/paddle' else 120
-        # Webhooks can arrive in a short batch, but must still be bounded.
-        if not limiter.allow(peer, now_float()):
+        active_limiter = webhook_limiter if request.url.path == '/webhooks/paddle' else limiter
+        if not active_limiter.allow(peer, now_float()):
             return JSONResponse({'error': 'Rate limit exceeded'}, status_code=429,
                                 headers={'Cache-Control': 'no-store', 'Retry-After': '60'})
         if request.method in {'POST', 'PUT', 'PATCH'}:
@@ -607,10 +608,15 @@ def create_app(*, db_path: str, webhook_secret: str, checkout_secret: str,
                 if int(declared) > body_limit:
                     return JSONResponse({'error': 'Request body too large'}, status_code=413,
                                         headers={'Cache-Control': 'no-store'})
-            body = await request.body()
-            if len(body) > body_limit:
-                return JSONResponse({'error': 'Request body too large'}, status_code=413,
-                                    headers={'Cache-Control': 'no-store'})
+            body = bytearray()
+            async for chunk in request.stream():
+                body.extend(chunk)
+                if len(body) > body_limit:
+                    return JSONResponse({'error': 'Request body too large'}, status_code=413,
+                                        headers={'Cache-Control': 'no-store'})
+            # Starlette's cached request replays this bounded body downstream
+            # for FastAPI/Pydantic parsing after middleware has consumed the stream.
+            request._body = bytes(body)
         response = await call_next(request)
         response.headers.setdefault('Cache-Control', 'no-store')
         response.headers.setdefault('X-Content-Type-Options', 'nosniff')
