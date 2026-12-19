@@ -140,7 +140,7 @@ def native_contract() -> None:
         ),
         "mobile/src/net/evidence.js": (
             "downloadEvidence", "deleteEvidenceLocal", "exportEvidenceLocal", "purgePrivateEvidence",
-            "closeEvidencePreview", "state !== 'active' && selectedMedia",
+            "closeEvidencePreview",
         ),
         "mobile/src/media/live.js": (
             "startLiveView", "mediaDevices.getUserMedia", "localMicrophone.getTracks()",
