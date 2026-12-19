@@ -20,6 +20,9 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -30,6 +33,11 @@ jobs:
             build-essential curl wget file patchelf libssl-dev \
             libgtk-3-dev libwebkit2gtk-4.1-dev \
             libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+      - name: Build required Python sidecar resource
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e "./desktop/src-python[media,discovery,release]"
+          python desktop/scripts/prepare_sidecar.py
       - name: Resolve Rust packages
         working-directory: desktop/src-tauri
         run: cargo generate-lockfile

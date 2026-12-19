@@ -21,6 +21,7 @@ export function PaperCard({ children }) { return <View style={styles.card}>{chil
 PaperCard.propTypes = { children: PropTypes.node };
 
 /** @param {{title: string, subtitle?: string}} props */
+/** @param {{title: string, subtitle?: string}} props */
 export function SectionHeader({ title, subtitle }) {
   return <View><Text style={styles.heading}>{title}</Text>{subtitle ? <Text style={styles.subheading}>{subtitle}</Text> : null}</View>;
 }
