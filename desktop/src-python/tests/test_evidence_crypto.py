@@ -110,7 +110,6 @@ def test_stream_short_reads_are_combined_into_standard_chunks(tmp_path):
             self.offset += count
             return chunk
 
-    import io
     from laptopwatch.evidence_crypto import encrypt_stream
     original = b"chunk-boundary" * (CHUNK_BYTES // 14 + 100)
     target = tmp_path / "short-read.lwenc"
@@ -127,7 +126,7 @@ def test_stream_short_reads_are_combined_into_standard_chunks(tmp_path):
 
 def test_middle_partial_chunk_and_plaintext_size_limit_are_rejected(tmp_path):
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-    from laptopwatch.evidence_crypto import PREFIX_BYTES, _aad, TAG_BYTES
+    from laptopwatch.evidence_crypto import _aad
 
     # Build a correctly authenticated but non-canonical stream: a short chunk
     # followed by another record. The reader must reject it.
@@ -142,7 +141,7 @@ def test_middle_partial_chunk_and_plaintext_size_limit_are_rejected(tmp_path):
     malformed = tmp_path / "partial.lwenc"
     malformed.write_bytes(
         header + len(first).to_bytes(4, "big") + first +
-        len(second).to_bytes(4, "big") + second + b"\\x00\\x00\\x00\\x00" + final
+        len(second).to_bytes(4, "big") + second + bytes(4) + final
     )
     with pytest.raises(EvidenceCryptoError, match="partial final chunk"):
         decrypt(malformed)
