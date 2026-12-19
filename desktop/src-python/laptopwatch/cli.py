@@ -22,7 +22,7 @@ from .tracking import GpsdReceiver, LastSeenStore, TrackingService, LocationPoll
 from .controller import NativeController
 from .gateway import GatewayState, create_app
 from .owner_health import create_owner_health_app
-from .identity import initialize_identity, get_audit_key
+from .identity import initialize_identity, get_audit_key, create_tls_runtime_file
 from .pairing import PairingCoordinator
 from .discovery import LaptopWatchAdvertiser
 from .remote_location import SignedLocationSender, RemoteLocationPoller
@@ -417,12 +417,14 @@ def main(argv: list[str] | None = None) -> int:
                     owner_server.should_exit = True
                     owner_thread.join(timeout=1)
                     parser.error('Owner health listener failed to bind; gateway denied')
+            tls_runtime_file = create_tls_runtime_file(state_dir)
             try:
                 run(app, host=host, port=args.port,
-                    ssl_keyfile=str(state_dir / 'tls_key.pem'),
+                    ssl_keyfile=str(tls_runtime_file),
                     ssl_certfile=str(state_dir / 'tls_cert.pem'),
                     access_log=False, proxy_headers=False, server_header=False)
             finally:
+                tls_runtime_file.unlink(missing_ok=True)
                 if owner_server is not None:
                     owner_server.should_exit = True
                     if owner_thread is not None:
