@@ -56,8 +56,15 @@ class MockCV:
 def test_photo_persists_real_jpeg_and_releases_camera(tmp_path):
     cv=MockCV(); recorder=EvidenceRecorder(tmp_path,cv2_module=cv)
     result=recorder.take_photo()
-    assert result['size_bytes']==4
-    assert (tmp_path/result['filename']).read_bytes() == b'\xff\xd8\xff\xd9'
+    assert result['size_bytes'] > 4
+    vault_file = tmp_path / result['filename']
+    assert vault_file.is_file()
+    assert b'\xff\xd8' not in vault_file.read_bytes()
+    plain = recorder.materialize_decrypted('photo', result['id'])
+    try:
+        assert plain.read_bytes() == b'\xff\xd8\xff\xd9'
+    finally:
+        plain.unlink(missing_ok=True)
     assert cv.cameras[-1].released
 
 

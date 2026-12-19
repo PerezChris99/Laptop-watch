@@ -33,7 +33,7 @@ def test_explicit_purge_preserves_symlink_unknown_and_active(tmp_path):
     active.write_bytes(b'active')
     secret = tmp_path / 'critical.txt'
     secret.write_text('never touch')
-    link = tmp_path / f'photo-{uuid.uuid4().hex}.jpg'
+    link = tmp_path / f'photo-{uuid.uuid4().hex}.jpg.lwenc'
     try:
         link.symlink_to(secret)
     except OSError:

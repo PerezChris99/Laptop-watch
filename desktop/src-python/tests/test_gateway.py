@@ -130,16 +130,20 @@ def test_invalid_arm_payload_rejected(gateway):
 
 def test_signed_photo_mp4_download_and_disarm(gateway, tmp_path):
     """Gateway is safe by default; a paired identity may capture only after arming."""
-    from laptopwatch.evidence import VideoResult
-    client, identity, key, ct    class FakeEvidence:
+    from laptopwatch.evidence import CaptureUnavailable, VideoResult
+
+    client, identity, key, ctrl, reg, state = gateway
+
+    class FakeEvidence:
         max_duration_seconds = 180.0
+
         def __init__(self):
             self.directory = tmp_path
             self.recording = False
             self.media = {}
 
         def snapshot(self):
-            return b'\\xff\\xd8\\xff\\xd9'
+            return b'\xff\xd8\xff\xd9'
 
         def take_photo(self):
             evidence_id = 'a' * 32
@@ -173,7 +177,6 @@ def test_signed_photo_mp4_download_and_disarm(gateway, tmp_path):
 
         def stop_if_recording(self):
             self.recording = False
-    self.recording = False
 
     fake = FakeEvidence()
     state.evidence = fake
@@ -185,7 +188,7 @@ def test_signed_photo_mp4_download_and_disarm(gateway, tmp_path):
     assert photo.json()['kind'] == 'photo'
     img = signed(client, identity, key, 'GET', '/api/evidence/photo/' + 'a' * 32)
     assert img.status_code == 200
-    assert img.content == b'\\xff\\xd8\\xff\\xd9'
+    assert img.content == b'\xff\xd8\xff\xd9'
     assert signed(client, identity, key, 'POST', '/api/camera/record/start').status_code == 200
     clip = signed(client, identity, key, 'POST', '/api/camera/record/stop')
     assert clip.status_code == 200
@@ -204,6 +207,7 @@ def test_signed_photo_mp4_download_and_disarm(gateway, tmp_path):
     ]
     assert signed(client, identity, key, 'POST', '/api/config/armed', b'{"armed":false}').status_code == 200
     assert signed(client, identity, key, 'POST', '/api/camera/photo').status_code == 409
+
 
 
 def test_location_returns_only_a_stored_real_fix(gateway, tmp_path):
