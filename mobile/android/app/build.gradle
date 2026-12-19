@@ -61,7 +61,10 @@ android {
         main {
             java {
                 // The optional Firebase service is not compiled into default builds.
-                if (!laptopwatchFcmEnabled) exclude "**/LaptopWatchFcmService.kt"
+                if (!laptopwatchFcmEnabled) {
+                    exclude "**/LaptopWatchFcmService.kt"
+                    exclude "**/LaptopWatchPushModule.kt"
+                }
             }
         }
     }

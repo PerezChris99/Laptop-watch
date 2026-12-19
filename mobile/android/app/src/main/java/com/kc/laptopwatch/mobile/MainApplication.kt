@@ -24,6 +24,12 @@ class MainApplication : Application(), ReactApplication {
                 add(LaptopWatchRelayPackage())
                 add(LaptopWatchEvidenceManagementPackage())
                 add(LaptopWatchDiscoveryPackage())
+                if (BuildConfig.LAPTOPWATCH_FCM_ENABLED) {
+                    // Avoid a compile-time dependency on Firebase in default builds.
+                    val pushPackage = Class.forName("com.kc.laptopwatch.LaptopWatchPushPackage")
+                        .getDeclaredConstructor().newInstance() as com.facebook.react.ReactPackage
+                    add(pushPackage)
+                }
             },
         )
     }
