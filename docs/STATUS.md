@@ -138,3 +138,39 @@ These are reviewed/committed sources only. **No valid dependency locks,
 Xcode/iPhone installation, real Apple signing, APNs background push,
 hardware media or complete integrated tests were executed here.**
 Product release remains BLOCKED until real acceptance.
+
+
+## 19 December 2026 — mobile evidence and automated-check source checkpoint
+
+The working branch now includes:
+- AndroidKeyStore-backed, chunked AES-GCM evidence storage with a single
+  noBackupFilesDir/evidence location for download, reopen, export, local
+  deletion and unpair purge. Downloads are encrypted directly from the
+  signed response stream. Previous app-private plaintext media is migrated
+  with authenticated read-back/hash comparison before its original is removed.
+- iOS Keychain device-only AES-GCM evidence storage, compatible with the
+  desktop/Android LWEV1 chunk and AAD format. Legacy photos/videos are
+  encrypted and verified before deletion; previews use complete file
+  protection, are cleaned on close and have an age-based reap.
+- JS lifecycle wiring and source-level regression tests for both native
+  implementations. The export paths decrypt only into short-lived private
+  previews; exports are explicit owner actions.
+- Mobile billing portal calls use a signed device challenge and accept only
+  HTTPS URLs on the two official Paddle customer-portal hostnames.
+- Four GitHub Actions workflow definitions cover Python, desktop UI, Rust,
+  mobile JavaScript, Android and iOS compilation.
+
+Not verified: no actions run has been observed yet; the test suites and
+native builds have not been executed here. Genuine dependency lockfiles are
+still absent. This branch must not be described as green until its workflow
+runs complete successfully.
+
+Still incomplete: public email-verified account registration and cross-
+device account recovery; the mobile license issuer trust anchor is blank by
+default and must be securely pinned in a signed build; iOS APNs/background
+push is not implemented/configured; external Paddle/relay/Firebase/GNSS
+provisioning; native handset/laptop acceptance; signed installers; independent
+security/privacy assessment, performance/soak tests and release approval.
+
+The assistant workspace could not clone GitHub because DNS resolution failed.
+No tests, build results or performance data are claimed as passed.

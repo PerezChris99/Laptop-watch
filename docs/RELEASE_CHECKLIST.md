@@ -154,3 +154,22 @@ Source changes alone never satisfy final production-release acceptance.
 - [ ] Configure approved iOS APNs and owner relay if background remote push is required
 
 The iPhone project is **source-integrated**, NOT certified installable.
+
+
+## 19 December 2026 — encrypted mobile vault and CI source checkpoint
+
+- [x] Android source: AndroidKeyStore AES-GCM evidence vault, authenticated chunked files, encrypted stream downloads, legacy plaintext migration, offline reopen, explicit export, local delete and unpair purge.
+- [x] iOS source: Keychain device-only AES-GCM evidence vault using the desktop-compatible LWEV1 chunk format, authenticated migration, protected temporary previews, export, deletion and unpair key erasure.
+- [x] Native bridge source and JavaScript lifecycle wiring for preview cleanup; source-level regression tests added.
+- [x] React Native mobile signed-lease verifier and customer portal URL allowlist; signed device-bound subscription portal access and owner-confirmed account closure.
+- [x] GitHub Actions workflows added for Python/service tests, mobile JS/lint/type tests, Android compilation/unit tests, iOS simulator compilation, desktop UI and Rust test/clippy checks.
+- [ ] GitHub Actions results: not yet observed on this branch; no green result is claimed.
+- [ ] Kotlin/Swift compiled builds, device tests, crash/power-loss tests, backup/restore, key loss/rotation and at-rest forensic review.
+- [ ] Genuine npm, Cargo, CocoaPods and Python lockfiles must be generated on supported registry/toolchain hosts, reviewed and committed.
+- [ ] APNs/iOS background push is not implemented or configured. iOS only has owner-enabled local alerts from signed foreground incident checks.
+- [ ] Account onboarding remains operator-invitation based; public email-verified registration and cross-device account recovery are not implemented.
+- [ ] Mobile issuer trust anchor remains deliberately blank until the release issuer public key is independently verified and pinned in the customer build.
+- [ ] Paddle sandbox/production approval, merchant webhook acceptance, account/renewal/refund/cancellation acceptance, privacy/legal review and support operations.
+- [ ] Independent penetration test, performance/soak benchmarks, real Windows/macOS/Linux installer acceptance and signed release attestation.
+
+This checkpoint records source changes only. It does not supersede STOP-SHIP.
