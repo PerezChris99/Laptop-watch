@@ -1,0 +1,49 @@
+name: Python security and service tests
+
+on:
+  pull_request:
+  push:
+    branches: ["main", "work/**", "fix/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: python-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Python 3.11 · desktop, billing, relay, release operations
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            desktop/src-python/pyproject.toml
+            services/billing/pyproject.toml
+            services/location-relay/pyproject.toml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install project and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e "desktop/src-python[test,media,discovery,release]"
+          python -m pip install -e "services/billing[test]"
+          python -m pip install -e "services/location-relay[test]"
+      - name: Python syntax compilation
+        run: |
+          python -m compileall -q ops desktop/src-python services/billing services/location-relay
+      - name: Run all Python test suites
+        run: |
+          python -m pytest -q             desktop/src-python/tests             services/billing/tests             services/location-relay/tests             ops/tests
+      - name: iOS source and privacy audit
+        run: python ops/ios_source_audit.py
+      - name: Cross-project source preflight
+        run: python ops/source_preflight.py
