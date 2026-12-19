@@ -33,6 +33,7 @@ class LaptopWatchEvidenceModule(private val app: ReactApplicationContext)
         val root = File(app.noBackupFilesDir, "evidence")
         require(root.isDirectory || root.mkdirs()) { "Private storage not available" }
         require(!root.isSymbolicLink()) { "Unsafe evidence directory" }
+        LaptopWatchEvidenceVault.reapPendingDownloads(root)
         val old = File(app.filesDir, "evidence")
         if (old.exists() && old.canonicalPath != root.canonicalPath) {
             LaptopWatchEvidenceVault.migrateLegacy(old, root)
