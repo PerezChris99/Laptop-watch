@@ -12,15 +12,13 @@ from laptopwatch.evidence_crypto import (
     encrypted_size,
 )
 
-
 KEY = bytes(range(32))
 PHOTO_ID = "a" * 32
 
 
-def decrypt(encrypted: Path, *, kind="photo", evidence_id=PHOTO_ID, key=KEY):
-    return decrypt_to_temp(
-        encrypted, kind=kind, evidence_id=evidence_id, key=key,
-    )
+def decrypt(path: Path, *, kind="photo", evidence_id=PHOTO_ID, key=KEY, temp_dir=None):
+    return decrypt_to_temp(path, kind=kind, evidence_id=evidence_id,
+                           key=key, temp_dir=temp_dir)
 
 
 def test_multichunk_round_trip_and_size_accounting(tmp_path):
@@ -31,11 +29,13 @@ def test_multichunk_round_trip_and_size_accounting(tmp_path):
     assert target.read_bytes().startswith(MAGIC)
     assert original[:128] not in target.read_bytes()
 
-    recovered = decrypt(target)
+    recovered = decrypt(target, temp_dir=tmp_path / ".decrypted")
     try:
         assert recovered.read_bytes() == original
+        assert recovered.parent == tmp_path / ".decrypted"
         if os.name == "posix":
             assert recovered.stat().st_mode & 0o777 == 0o600
+            assert recovered.parent.stat().st_mode & 0o777 == 0o700
     finally:
         recovered.unlink(missing_ok=True)
 
@@ -51,6 +51,7 @@ def test_corrupt_chunk_and_wrong_identity_fail_authentication(tmp_path):
     with pytest.raises(EvidenceCryptoError, match="chunk failed authentication"):
         decrypt(target)
 
+    target.unlink()
     encrypt_bytes(b"private-photo-bytes", target, kind="photo", evidence_id=PHOTO_ID, key=KEY)
     with pytest.raises(EvidenceCryptoError, match="chunk failed authentication"):
         decrypt(target, evidence_id="b" * 32)

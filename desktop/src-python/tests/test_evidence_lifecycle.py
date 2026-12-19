@@ -129,7 +129,7 @@ def test_legacy_plaintext_photos_and_videos_are_migrated_on_open(tmp_path):
     photo = tmp_path / f'photo-{photo_id}.jpg'
     video = tmp_path / f'video-{video_id}.mp4'
     photo_bytes = bytes((0xff, 0xd8)) + b'legacy-photo' + bytes((0xff, 0xd9))
-    video_bytes = b'\\x00\\x00\\x00\\x18ftypmp42' + b'legacy-video'
+    video_bytes = bytes((0, 0, 0, 24)) + b'ftypmp42' + b'legacy-video'
     photo.write_bytes(photo_bytes)
     video.write_bytes(video_bytes)
 
@@ -154,7 +154,6 @@ def test_legacy_hardlinked_evidence_fails_closed_without_deleting_original(tmp_p
     import os
     photo_id = 'e' * 32
     original = tmp_path / f'photo-{photo_id}.jpg'
-    linked = tmp_path / f'photo-{photo_id}.jpg'
     original.write_bytes(bytes((0xff, 0xd8)) + b'photo' + bytes((0xff, 0xd9)))
     if not hasattr(os, 'link'):
         pytest.skip('Hard links unavailable')
