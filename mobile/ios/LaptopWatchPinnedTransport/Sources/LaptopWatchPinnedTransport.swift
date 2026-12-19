@@ -61,6 +61,10 @@ private enum LaptopWatchEvidenceVault {
     let directory = support.appendingPathComponent("LaptopWatchEvidence", isDirectory: true)
     try FileManager.default.createDirectory(at: directory,
                                             withIntermediateDirectories: true)
+    let directoryValues = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+    guard directoryValues.isDirectory == true && directoryValues.isSymbolicLink != true else {
+      throw NSError(domain: "LaptopWatchPrivateEvidence", code: 43)
+    }
     try FileManager.default.setAttributes(
       [.protectionKey: FileProtectionType.complete], ofItemAtPath: directory.path)
     var values = URLResourceValues()
@@ -452,6 +456,22 @@ private enum LaptopWatchEvidenceVault {
       at: root, includingPropertiesForKeys: [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey]
     ) {
       if entry == previews {
+        let previewAttrs = try previews.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+        guard previewAttrs.isDirectory == true && previewAttrs.isSymbolicLink != true else {
+          throw NSError(domain: "LaptopWatchPrivateEvidence", code: 44)
+        }
+        for preview in try FileManager.default.contentsOfDirectory(
+          at: previews, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey]
+        ) {
+          let safeName = preview.lastPathComponent.range(
+            of: "^laptopwatch-(photo|video)-[a-f0-9]{32}-[A-Fa-f0-9-]{36}\\.(jpg|mp4)$",
+            options: .regularExpression) != nil
+          let meta = try preview.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+          guard safeName && meta.isRegularFile == true && meta.isSymbolicLink != true else {
+            throw NSError(domain: "LaptopWatchPrivateEvidence", code: 45)
+          }
+          try FileManager.default.removeItem(at: preview)
+        }
         try FileManager.default.removeItem(at: previews)
         continue
       }

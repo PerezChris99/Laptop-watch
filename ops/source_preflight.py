@@ -110,13 +110,18 @@ def native_contract() -> None:
         ),
         "mobile/android/app/src/main/java/com/kc/laptopwatch/LaptopWatchEvidenceManagement.kt": (
             "fun deleteAllLocal(", "fun exportReport(", "content.none",
+            "LaptopWatchEvidenceVault.deleteAllLocal", "LaptopWatchEvidenceVault.openLocal",
+            "LaptopWatchEvidenceVault.deleteLocal", "noBackupFilesDir", "migrateLegacy",
         ),
         "mobile/ios/LaptopWatchPinnedTransport/Sources/LaptopWatchPinnedTransport.swift": (
-            "import UIKit", "@objc(deleteAllLocal:rejecter:)",
+            "import UIKit", "AES.GCM.seal", "AES.GCM.open",
+            "kSecAttrAccessibleWhenUnlockedThisDeviceOnly", "@objc(deleteAllLocal:rejecter:)",
+            "@objc(closePreview:id:resolver:rejecter:)", "LaptopWatchEvidenceVault.deleteAll",
+            "LaptopWatchEvidenceVault.openLocal", "LWEV1",
         ),
         "mobile/ios/LaptopWatchPinnedTransport/Sources/LaptopWatchPinnedTransportBridge.m": (
             "sendPinned:", "downloadPinned:", "deleteLocal:", "exportLocal:",
-            "sendSignedRelay:", "exportReport:", "deleteAllLocal:",
+            "sendSignedRelay:", "exportReport:", "deleteAllLocal:", "closePreview:",
         ),
         "mobile/src/net/SignedClient.js": (
             "GET /api/status", "POST /api/lock", "POST /api/alarm",
@@ -133,6 +138,7 @@ def native_contract() -> None:
         ),
         "mobile/src/net/evidence.js": (
             "downloadEvidence", "deleteEvidenceLocal", "exportEvidenceLocal", "purgePrivateEvidence",
+            "closeEvidencePreview",
         ),
         "mobile/src/media/live.js": (
             "startLiveView", "mediaDevices.getUserMedia", "localMicrophone.getTracks()",

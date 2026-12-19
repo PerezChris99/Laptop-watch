@@ -177,13 +177,15 @@ export default function App() {
     }).catch(() => {});
   }, [paired?.desktopId]);
 
-  // Decrypted media is short-lived. Close it when leaving the Evidence tab
-  // or when the app backgrounds; the encrypted vault object remains.
+  // Decrypted media is short-lived. Close the prior preview when changing
+  // evidence, leaving this screen or unmounting; encrypted vault data remains.
   useEffect(() => {
-    if (tab === 'Evidence' || !selectedMedia) return;
+    if (!selectedMedia) return undefined;
     const current = selectedMedia;
-    setSelectedMedia(null);
-    closeEvidencePreview(current).catch(() => {});
+    return () => { closeEvidencePreview(current).catch(() => {}); };
+  }, [selectedMedia]);
+  useEffect(() => {
+    if (tab !== 'Evidence' && selectedMedia) setSelectedMedia(null);
   }, [tab, selectedMedia]);
 
   // Live media is an explicit foreground-only action. Leaving the screen or

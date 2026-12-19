@@ -348,7 +348,10 @@ internal object LaptopWatchEvidenceVault {
     }
 
     fun deleteAllLocal(directory: File) = synchronized(gate) {
-        if (!directory.exists()) return@synchronized
+        if (!directory.exists()) {
+            destroyKey()
+            return@synchronized
+        }
         require(directory.isDirectory && !Files.isSymbolicLink(directory.toPath()))
         val entries = directory.listFiles() ?: error("Cannot inspect private evidence")
         for (entry in entries) {
