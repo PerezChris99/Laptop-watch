@@ -12,7 +12,7 @@ from cryptography.hazmat.primitives import serialization
 from fastapi.testclient import TestClient
 import pytest
 
-from laptopwatch_billing.app import create_app, dec, enc, verify_license, verify_paddle
+from laptopwatch_billing.app import RequestRateLimiter, create_app, dec, enc, verify_license, verify_paddle
 
 CLOCK = 1784200000
 PRICE_PRO = 'pri_' + 'p' * 26
@@ -395,3 +395,22 @@ def test_checkout_ticket_requires_live_validation_and_single_subscription_bindin
     other = subscription(custom)
     other['id'] = 'sub_'+'o'*26
     assert webhook(api, other).status_code == 422
+
+
+def test_billing_request_limiter_is_bounded_and_expires_old_hits():
+    limiter = RequestRateLimiter(maximum=2, window_seconds=10, max_sources=2)
+    assert limiter.allow('192.0.2.1', 100.0)
+    assert limiter.allow('192.0.2.1', 101.0)
+    assert not limiter.allow('192.0.2.1', 102.0)
+    assert limiter.allow('192.0.2.1', 111.0)
+    assert limiter.allow('192.0.2.2', 111.0)
+    # A new source evicts an old bucket rather than allowing unbounded key growth.
+    assert limiter.allow('192.0.2.3', 112.0)
+    assert len(limiter._requests) <= 2
+
+
+def test_billing_api_rejects_oversized_json_before_route_handling(client):
+    api, *_ = client
+    response = api.post('/v1/accounts/enroll', content=b'x' * (16_384 + 1),
+                        headers={'Content-Type': 'application/json'})
+    assert response.status_code == 413
