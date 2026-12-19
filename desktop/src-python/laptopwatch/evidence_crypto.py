@@ -107,6 +107,10 @@ def encrypt_stream(source: BinaryIO, destination: Path, *,
             os.chmod(destination, 0o600)
         return destination.stat().st_size
     except Exception:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
         temp_path.unlink(missing_ok=True)
         raise
 
@@ -176,7 +180,7 @@ def decrypt_to_temp(source_path: Path, *, kind: str, evidence_id: str,
     plaintext_size = 0
     counter = 0
     try:
-        with source_path.open("rb") as source, os.fdopen(fd, "wb") as output:
+        with os.fdopen(fd, "wb") as output, source_path.open("rb") as source:
             header = _read_exact(source, len(MAGIC) + PREFIX_BYTES)
             if not header.startswith(MAGIC):
                 raise EvidenceCryptoError("Encrypted evidence header is invalid")
