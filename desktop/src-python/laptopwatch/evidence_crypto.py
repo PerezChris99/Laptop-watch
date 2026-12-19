@@ -17,7 +17,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 MAGIC = b"LWEV1"
-PREFIX_BYTES = 8
+PREFIX_BYTES = 12
 CHUNK_BYTES = 1024 * 1024
 TAG_BYTES = 16
 MAX_COUNTER = (1 << 32) - 1
@@ -44,6 +44,16 @@ def encrypted_size(plaintext_size: int) -> int:
     if chunks >= MAX_COUNTER:
         raise ValueError("Evidence is too large for the file format")
     return len(MAGIC) + PREFIX_BYTES + plaintext_size + chunks * (4 + TAG_BYTES) + 4 + TAG_BYTES
+
+
+def _nonce(prefix: bytes, counter: int) -> bytes:
+    if len(prefix) != PREFIX_BYTES or type(counter) is not int or not 0 <= counter <= MAX_COUNTER:
+        raise EvidenceCryptoError("Invalid evidence nonce parameters")
+    base = int.from_bytes(prefix, "big")
+    value = base + counter
+    if value >= (1 << (8 * PREFIX_BYTES)):
+        raise EvidenceCryptoError("Evidence nonce counter overflow")
+    return value.to_bytes(PREFIX_BYTES, "big")
 
 
 def _aad(header: bytes, kind: str, evidence_id: str, counter: int, final: bool) -> bytes:
@@ -95,7 +105,7 @@ def encrypt_stream(source: BinaryIO, destination: Path, *,
                     break
                 if counter >= MAX_COUNTER:
                     raise EvidenceCryptoError("Evidence exceeds the supported chunk count")
-                nonce = header[len(MAGIC):] + counter.to_bytes(4, "big")
+                nonce = _nonce(header[len(MAGIC):], counter)
                 sealed = cipher.encrypt(
                     nonce, chunk, _aad(header, kind, evidence_id, counter, False)
                 )
@@ -107,7 +117,7 @@ def encrypt_stream(source: BinaryIO, destination: Path, *,
                 raise EvidenceCryptoError("Evidence source is empty")
             # Authenticated terminator: a missing, reordered or truncated file
             # cannot be mistaken for a complete recording.
-            nonce = header[len(MAGIC):] + counter.to_bytes(4, "big")
+            nonce = _nonce(header[len(MAGIC):], counter)
             final_tag = cipher.encrypt(
                 nonce, b"", _aad(header, kind, evidence_id, counter, True)
             )

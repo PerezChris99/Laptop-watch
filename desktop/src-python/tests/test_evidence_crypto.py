@@ -6,7 +6,9 @@ import pytest
 from laptopwatch.evidence_crypto import (
     CHUNK_BYTES,
     MAGIC,
+    PREFIX_BYTES,
     EvidenceCryptoError,
+    _nonce,
     decrypt_to_temp,
     encrypt_bytes,
     encrypted_size,
@@ -45,7 +47,7 @@ def test_corrupt_chunk_and_wrong_identity_fail_authentication(tmp_path):
     encrypt_bytes(b"private-photo-bytes", target, kind="photo", evidence_id=PHOTO_ID, key=KEY)
 
     blob = bytearray(target.read_bytes())
-    first_cipher_byte = len(MAGIC) + 8 + 4
+    first_cipher_byte = len(MAGIC) + PREFIX_BYTES + 4
     blob[first_cipher_byte] ^= 0x01
     target.write_bytes(blob)
     with pytest.raises(EvidenceCryptoError, match="chunk failed authentication"):
@@ -130,13 +132,13 @@ def test_middle_partial_chunk_and_plaintext_size_limit_are_rejected(tmp_path):
 
     # Build a correctly authenticated but non-canonical stream: a short chunk
     # followed by another record. The reader must reject it.
-    header = MAGIC + b"12345678"
+    header = MAGIC + b"123456789012"
     cipher = AESGCM(KEY)
-    first_nonce = header[len(MAGIC):] + (0).to_bytes(4, "big")
+    first_nonce = _nonce(header[len(MAGIC):], 0)
     first = cipher.encrypt(first_nonce, b"short", _aad(header, "photo", PHOTO_ID, 0, False))
-    second_nonce = header[len(MAGIC):] + (1).to_bytes(4, "big")
+    second_nonce = _nonce(header[len(MAGIC):], 1)
     second = cipher.encrypt(second_nonce, b"second", _aad(header, "photo", PHOTO_ID, 1, False))
-    final_nonce = header[len(MAGIC):] + (2).to_bytes(4, "big")
+    final_nonce = _nonce(header[len(MAGIC):], 2)
     final = cipher.encrypt(final_nonce, b"", _aad(header, "photo", PHOTO_ID, 2, True))
     malformed = tmp_path / "partial.lwenc"
     malformed.write_bytes(

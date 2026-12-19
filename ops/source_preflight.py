@@ -319,7 +319,7 @@ def design_and_python() -> None:
         "test_identity_fails_closed_if_native_keyring_is_unavailable",
     ))
     require_file("desktop/src-python/laptopwatch/evidence_crypto.py", (
-        "AESGCM", "LWEV1", "encrypt_stream", "decrypt_to_temp",
+        "AESGCM", "LWEV1", "PREFIX_BYTES = 12", "_nonce", "encrypt_stream", "decrypt_to_temp",
         "encrypted_size", "CHUNK_BYTES", "EvidenceCryptoError",
     ))
     require_file("desktop/src-python/laptopwatch/evidence.py", (
