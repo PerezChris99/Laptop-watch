@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import heapq
+import hashlib
 import re
 import os
 from pathlib import Path
@@ -178,9 +179,8 @@ class EvidenceRecorder:
                     jpeg, path, kind="photo", evidence_id=clip_id,
                     key=self._encryption_key,
                 )
-            except (EvidenceCryptoError, OSError):
-                path.unlink(missing_ok=True)
-                raise CaptureUnavailable("Could not securely store the photograph")
+            except (EvidenceCryptoError, OSError) as exc:
+                raise CaptureUnavailable("Could not securely store the photograph") from exc
             return {"id": clip_id, "kind": "photo", "filename": filename,
                     "size_bytes": stored_bytes}
 
@@ -330,6 +330,21 @@ class EvidenceRecorder:
                 raise CaptureUnavailable("Video has no completed frames")
             return result
 
+    @staticmethod
+    def _files_match(left: Path, right: Path) -> bool:
+        """Compare complete file contents without loading media into memory."""
+        digests = []
+        for path in (left, right):
+            digest = hashlib.sha256()
+            with path.open("rb") as source:
+                while True:
+                    chunk = source.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    digest.update(chunk)
+            digests.append(digest.digest())
+        return digests[0] == digests[1]
+
     def _prepare_private_decrypt_directory(self) -> None:
         self._decrypt_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         if self._decrypt_dir.is_symlink() or not self._decrypt_dir.is_dir():
@@ -378,7 +393,11 @@ class EvidenceRecorder:
                         key=self._encryption_key, temp_dir=self._decrypt_dir,
                         max_plaintext_bytes=self.max_file_bytes,
                     )
-                    verified.unlink(missing_ok=True)
+                    try:
+                        if not self._files_match(raw_path, verified):
+                            raise CaptureUnavailable("Legacy and encrypted evidence differ; preserving original")
+                    finally:
+                        verified.unlink(missing_ok=True)
                 except EvidenceCryptoError as exc:
                     raise CaptureUnavailable("Existing encrypted evidence failed migration validation") from exc
             else:
@@ -392,7 +411,12 @@ class EvidenceRecorder:
                         key=self._encryption_key, temp_dir=self._decrypt_dir,
                         max_plaintext_bytes=self.max_file_bytes,
                     )
-                    verified.unlink(missing_ok=True)
+                    try:
+                        if not self._files_match(raw_path, verified):
+                            encrypted_path.unlink(missing_ok=True)
+                            raise CaptureUnavailable("Encrypted migration did not preserve original evidence")
+                    finally:
+                        verified.unlink(missing_ok=True)
                 except (EvidenceCryptoError, OSError) as exc:
                     raise CaptureUnavailable(
                         "Legacy evidence encryption failed; the desktop gateway is not started"
@@ -428,7 +452,11 @@ class EvidenceRecorder:
                         key=self._encryption_key, temp_dir=self._decrypt_dir,
                         max_plaintext_bytes=self.max_file_bytes,
                     )
-                    verified.unlink(missing_ok=True)
+                    try:
+                        if not self._files_match(raw_path, verified):
+                            raise CaptureUnavailable("Recovered video differs from encrypted evidence; preserving raw recording")
+                    finally:
+                        verified.unlink(missing_ok=True)
                 except EvidenceCryptoError as exc:
                     raise CaptureUnavailable("Existing evidence failed recovery authentication") from exc
             else:
@@ -442,7 +470,12 @@ class EvidenceRecorder:
                         key=self._encryption_key, temp_dir=self._decrypt_dir,
                         max_plaintext_bytes=self.max_file_bytes,
                     )
-                    verified.unlink(missing_ok=True)
+                    try:
+                        if not self._files_match(raw_path, verified):
+                            destination.unlink(missing_ok=True)
+                            raise CaptureUnavailable("Recovered evidence encryption did not preserve raw recording")
+                    finally:
+                        verified.unlink(missing_ok=True)
                 except (EvidenceCryptoError, OSError) as exc:
                     raise CaptureUnavailable(
                         "Could not secure an interrupted recording; the gateway is not started"

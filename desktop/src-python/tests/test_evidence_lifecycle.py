@@ -192,3 +192,21 @@ def test_legacy_media_migration_preserves_original_when_encryption_fails(tmp_pat
         assert plain.read_bytes() == original_bytes
     finally:
         plain.unlink(missing_ok=True)
+
+
+def test_legacy_duplicate_encrypted_media_mismatch_preserves_original(tmp_path):
+    from laptopwatch.evidence_crypto import encrypt_bytes
+    photo_id = '9' * 32
+    raw_bytes = bytes((0xff, 0xd8)) + b'original' + bytes((0xff, 0xd9))
+    different_bytes = bytes((0xff, 0xd8)) + b'different' + bytes((0xff, 0xd9))
+    raw = tmp_path / f'photo-{photo_id}.jpg'
+    encrypted = tmp_path / f'photo-{photo_id}.jpg.lwenc'
+    raw.write_bytes(raw_bytes)
+    # The same ID already has a valid encrypted file, but it is not the legacy original.
+    from laptopwatch import evidence as evidence_module
+    encrypt_bytes(different_bytes, encrypted, kind='photo', evidence_id=photo_id,
+                  key=evidence_module.get_evidence_key(tmp_path))
+    with pytest.raises(CaptureUnavailable, match='differ'):
+        EvidenceRecorder(tmp_path)
+    assert raw.read_bytes() == raw_bytes
+    assert encrypted.is_file()
