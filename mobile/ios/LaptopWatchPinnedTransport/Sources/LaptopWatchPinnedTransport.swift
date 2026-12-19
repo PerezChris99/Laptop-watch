@@ -198,7 +198,7 @@ private enum LaptopWatchEvidenceVault {
       throw NSError(domain: "LaptopWatchPrivateEvidence", code: 11)
     }
     let directory = target.deletingLastPathComponent()
-    let temp = directory.appendingPathComponent(".laptopwatch-vault-\\(UUID().uuidString).tmp")
+    let temp = directory.appendingPathComponent(".laptopwatch-vault-\(UUID().uuidString).tmp")
     let key = try key()
     var base = Data(count: 12)
     let randomStatus = base.withUnsafeMutableBytes { bytes in
@@ -280,7 +280,7 @@ private enum LaptopWatchEvidenceVault {
     try FileManager.default.setAttributes(
       [.protectionKey: FileProtectionType.complete], ofItemAtPath: directory.path)
     let suffix = kind == "photo" ? ".jpg" : ".mp4"
-    let target = directory.appendingPathComponent("laptopwatch-\\(kind)-\\(id)-\\(UUID().uuidString).\\(suffix)")
+    let target = directory.appendingPathComponent("laptopwatch-\(kind)-\(id)-\(UUID().uuidString).\(suffix)")
     guard FileManager.default.createFile(atPath: target.path, contents: nil,
       attributes: [.protectionKey: FileProtectionType.complete]) else {
       throw NSError(domain: "LaptopWatchPrivateEvidence", code: 19)
@@ -358,7 +358,7 @@ private enum LaptopWatchEvidenceVault {
     }
     _ = try idBytes(id)
     return try rootDirectory().appendingPathComponent(
-      "\\(kind)-\\(id).\\(kind == "photo" ? "jpg" : "mp4").lwenc"
+      "\(kind)-\(id).\(kind == "photo" ? "jpg" : "mp4").lwenc"
     )
   }
 
@@ -404,16 +404,50 @@ private enum LaptopWatchEvidenceVault {
         _ = try encryptFile(source: raw, target: target, kind: kind, id: id, maxBytes: max)
       }
       let verify = try decryptFile(source: target, directory: previews, kind: kind, id: id, maxBytes: max)
-      defer { try? FileManager.default.removeItem(at: verify) }
-      guard try hash(raw) == hash(verify) else {
-        throw NSError(domain: "LaptopWatchPrivateEvidence", code: 29)
+      do {
+        let identical = try hash(raw) == hash(verify)
+        try FileManager.default.removeItem(at: verify)
+        guard identical else {
+          throw NSError(domain: "LaptopWatchPrivateEvidence", code: 29)
+        }
+      } catch {
+        try? FileManager.default.removeItem(at: verify)
+        throw error
       }
       try FileManager.default.removeItem(at: raw)
     }
   }
 
+  /** Remove only native-owned interrupted download staging files. */
+  static func reapPendingDownloads(root: URL, force: Bool = false) throws {
+    let pending = root.appendingPathComponent(".pending", isDirectory: true)
+    guard FileManager.default.fileExists(atPath: pending.path) else { return }
+    let directoryValues = try pending.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+    guard directoryValues.isDirectory == true && directoryValues.isSymbolicLink != true else {
+      throw NSError(domain: "LaptopWatchPrivateEvidence", code: 46)
+    }
+    let cutoff = Date().addingTimeInterval(-3600)
+    for item in try FileManager.default.contentsOfDirectory(
+      at: pending, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey]
+    ) {
+      let allowed = item.lastPathComponent.range(
+        of: "^\\.download-[A-Fa-f0-9-]{36}$", options: .regularExpression) != nil
+      let values = try item.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey])
+      guard allowed && values.isRegularFile == true && values.isSymbolicLink != true else {
+        throw NSError(domain: "LaptopWatchPrivateEvidence", code: 47)
+      }
+      if force || (values.contentModificationDate ?? .distantFuture) < cutoff {
+        try FileManager.default.removeItem(at: item)
+      }
+    }
+    if (try FileManager.default.contentsOfDirectory(atPath: pending.path)).isEmpty {
+      try FileManager.default.removeItem(at: pending)
+    }
+  }
+
   static func prepare() throws -> (URL, URL) {
     let root = try rootDirectory()
+    try reapPendingDownloads(root: root)
     try migrateLegacy()
     return (root, try previewDirectory(root: root))
   }
@@ -428,7 +462,7 @@ private enum LaptopWatchEvidenceVault {
   static func closePreview(kind: String, id: String) throws {
     let (root, previews) = try prepare()
     _ = root
-    let prefix = "laptopwatch-\\(kind)-\\(id)-"
+    let prefix = "laptopwatch-\(kind)-\(id)-"
     for file in try FileManager.default.contentsOfDirectory(
       at: previews, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey]
     ) where file.lastPathComponent.hasPrefix(prefix) {
@@ -452,6 +486,7 @@ private enum LaptopWatchEvidenceVault {
 
   static func deleteAll() throws {
     let (root, previews) = try prepare()
+    try reapPendingDownloads(root: root, force: true)
     for entry in try FileManager.default.contentsOfDirectory(
       at: root, includingPropertiesForKeys: [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey]
     ) {
@@ -799,7 +834,7 @@ final class LaptopWatchPinnedTransport: NSObject {
           let path = input["path"] as? String, input["method"] as? String == "GET",
           input["bodyBase64"] as? String == "",
           let headers = input["headers"] as? [String: String],
-          let url = URL(string: "https://\\(host):\\(port)\\(path)") else {
+          let url = URL(string: "https://\(host):\(port)\(path)") else {
       fail()
       return
     }
@@ -865,7 +900,7 @@ final class LaptopWatchPinnedTransport: NSObject {
         try FileManager.default.createDirectory(at: pending, withIntermediateDirectories: true)
         try FileManager.default.setAttributes(
           [.protectionKey: FileProtectionType.complete], ofItemAtPath: pending.path)
-        let raw = pending.appendingPathComponent(".download-\\(UUID().uuidString)")
+        let raw = pending.appendingPathComponent(".download-\(UUID().uuidString)")
         try FileManager.default.moveItem(at: tempURL, to: raw)
         try FileManager.default.setAttributes(
           [.protectionKey: FileProtectionType.complete], ofItemAtPath: raw.path)
