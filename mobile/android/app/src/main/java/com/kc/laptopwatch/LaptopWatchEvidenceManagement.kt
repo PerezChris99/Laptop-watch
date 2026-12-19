@@ -2,7 +2,6 @@ package com.kc.laptopwatch
 
 import android.app.Activity
 import android.content.Intent
-import android.os.Build
 import com.facebook.react.ReactPackage
 import com.facebook.react.bridge.ActivityEventListener
 import com.facebook.react.bridge.BaseActivityEventListener
@@ -16,9 +15,7 @@ import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.Executors
 
-/** Explicit user export through ACTION_CREATE_DOCUMENT. Media is never
- * written into Downloads automatically, and no file:// URI is shared.
- */
+/** Explicit export from the encrypted vault through Android's document picker. */
 class LaptopWatchEvidenceManagement(private val app: ReactApplicationContext)
     : ReactContextBaseJavaModule(app) {
     private val worker = Executors.newSingleThreadExecutor()
@@ -29,46 +26,38 @@ class LaptopWatchEvidenceManagement(private val app: ReactApplicationContext)
 
     override fun getName() = "LaptopWatchEvidenceManagement"
 
-    private fun verified(kind: String, id: String): File {
-        require(kind in setOf("photo", "video") && id.matches(Regex("[a-f0-9]{32}")))
-        val extension = if (kind == "photo") "jpg" else "mp4"
-        val directory = File(app.filesDir, "evidence")
-        val target = File(directory, "$kind-$id.$extension")
-        require(directory.isDirectory && target.isFile && !Files.isSymbolicLink(target.toPath())) {
-            "Private evidence not available"
+    private fun directory(): File {
+        val root = File(app.noBackupFilesDir, "evidence")
+        require(root.isDirectory || root.mkdirs()) { "Private evidence directory unavailable" }
+        require(!Files.isSymbolicLink(root.toPath())) { "Unsafe evidence directory" }
+        val old = File(app.filesDir, "evidence")
+        if (old.exists() && old.canonicalPath != root.canonicalPath) {
+            LaptopWatchEvidenceVault.migrateLegacy(old, root)
         }
-        return target
+        return root
     }
+
+    private fun verified(kind: String, id: String): File =
+        LaptopWatchEvidenceVault.openLocal(directory(), kind, id)
 
     @ReactMethod
     fun deleteLocal(kind: String, id: String, promise: Promise) {
         worker.execute {
             try {
-                val file = verified(kind, id)
-                require(file.delete()) { "Local evidence could not be removed" }
+                LaptopWatchEvidenceVault.deleteLocal(directory(), kind, id)
                 promise.resolve(true)
             } catch (_: Exception) {
-                promise.reject("EVIDENCE_DELETE_FAILED", "Private evidence could not be removed")
+                promise.reject("EVIDENCE_DELETE_FAILED", "Private encrypted evidence could not be removed")
             }
         }
     }
 
-    /** Explicit unpair purge, restricted to locally downloaded evidence. */
+    /** Explicit unpair purge; removes only allowlisted vault and decrypted-preview files. */
     @ReactMethod
     fun deleteAllLocal(promise: Promise) {
         worker.execute {
             try {
-                val directory = File(app.filesDir, "evidence")
-                if (directory.exists()) {
-                    require(directory.isDirectory && !Files.isSymbolicLink(directory.toPath()))
-                    val items = directory.listFiles() ?: error("Cannot inspect private evidence")
-                    val pattern = Regex("photo-[a-f0-9]{32}[.]jpg|video-[a-f0-9]{32}[.]mp4")
-                    require(items.all {
-                        it.isFile && !Files.isSymbolicLink(it.toPath()) && pattern.matches(it.name)
-                    }) { "Unexpected private entry; refusing destructive purge" }
-                    items.forEach { require(it.delete()) { "Cannot delete private evidence" } }
-                    require(directory.delete()) { "Cannot delete private directory" }
-                }
+                LaptopWatchEvidenceVault.deleteAllLocal(directory())
                 promise.resolve(true)
             } catch (_: Exception) {
                 promise.reject("EVIDENCE_PURGE_FAILED", "Private evidence was not fully purged")
@@ -88,11 +77,13 @@ class LaptopWatchEvidenceManagement(private val app: ReactApplicationContext)
                 val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE)
                     .setType(if (kind == "photo") "image/jpeg" else "video/mp4")
-                    .putExtra(Intent.EXTRA_TITLE, file.name)
+                    .putExtra(Intent.EXTRA_TITLE, "$kind-$id.${if (kind == "photo") "jpg" else "mp4"}")
                     .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                 activity.startActivityForResult(intent, requestCode)
             } catch (_: Exception) {
-                pending = null; source = null
+                pending = null
+                source?.delete()
+                source = null
                 promise.reject("EVIDENCE_EXPORT_FAILED", "Could not open a safe file-export picker")
             }
         }
@@ -103,7 +94,7 @@ class LaptopWatchEvidenceManagement(private val app: ReactApplicationContext)
         app.runOnUiQueueThread {
             try {
                 require(format in setOf("csv", "text") && content.length <= 131_072 &&
-                        content.none { it == '\u0000' })
+                    content.none { it == '\u0000' })
                 check(pending == null) { "An export is already in progress" }
                 val activity = app.currentActivity ?: error("Open the app to export a report")
                 pending = promise
@@ -118,7 +109,9 @@ class LaptopWatchEvidenceManagement(private val app: ReactApplicationContext)
                     .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                 activity.startActivityForResult(intent, requestCode)
             } catch (_: Exception) {
-                pending = null; source = null; reportContent = null
+                pending = null
+                source = null
+                reportContent = null
                 promise.reject("REPORT_EXPORT_FAILED", "Could not open a safe report picker")
             }
         }
@@ -130,27 +123,29 @@ class LaptopWatchEvidenceManagement(private val app: ReactApplicationContext)
             val callback = pending ?: return
             val file = source
             val report = reportContent
-            pending = null; source = null; reportContent = null
+            pending = null
+            source = null
+            reportContent = null
             if (resultCode != Activity.RESULT_OK || data?.data == null ||
                 (file == null && report == null)) {
+                file?.delete()
                 callback.reject("EVIDENCE_EXPORT_CANCELLED", "Evidence export was not completed")
                 return
             }
             val destination = data.data!!
             worker.execute {
                 try {
-                    // Explicitly chosen SAF URI. Do not use a raw filesystem
-                    // path from JS and do not permit export of any other file.
                     val sink = app.contentResolver.openOutputStream(destination, "w")
                         ?: error("No writable destination")
                     sink.use { output ->
                         if (file != null) file.inputStream().use { input ->
                             input.copyTo(output, 16_384)
-                        }
-                        else output.write((report ?: "").toByteArray(Charsets.UTF_8))
+                        } else output.write((report ?: "").toByteArray(Charsets.UTF_8))
                     }
+                    file?.delete()
                     callback.resolve(true)
                 } catch (_: Exception) {
+                    file?.delete()
                     callback.reject("EVIDENCE_EXPORT_FAILED", "Evidence export could not be completed")
                 }
             }

@@ -1,6 +1,5 @@
 package com.kc.laptopwatch
 
-import android.util.Base64
 import com.facebook.react.ReactPackage
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.NativeModule
@@ -13,32 +12,37 @@ import com.facebook.react.uimanager.ViewManager
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
-import java.io.FileOutputStream
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
-import java.util.UUID
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
 
-/** Direct-to-app-private evidence. No large media payload is passed through JS.
- * Unauthenticated URLs, redirects and user-selected paths are forbidden.
- */
+/** Signed, pinned LAN evidence transfer into a single AndroidKeyStore vault. */
 class LaptopWatchEvidenceModule(private val app: ReactApplicationContext)
     : ReactContextBaseJavaModule(app) {
-    private val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val executor = Executors.newSingleThreadExecutor()
 
     override fun getName() = "LaptopWatchEvidence"
+
+    private fun directory(): File {
+        val root = File(app.noBackupFilesDir, "evidence")
+        require(root.isDirectory || root.mkdirs()) { "Private storage not available" }
+        require(!root.isSymbolicLink()) { "Unsafe evidence directory" }
+        val old = File(app.filesDir, "evidence")
+        if (old.exists() && old.canonicalPath != root.canonicalPath) {
+            LaptopWatchEvidenceVault.migrateLegacy(old, root)
+        }
+        return root
+    }
 
     @ReactMethod
     fun downloadPinned(input: ReadableMap, promise: Promise) {
         executor.execute {
-            var temp: File? = null
             try {
                 val host = input.getString("host") ?: error("Missing host")
                 val a = host.split(".").map {
@@ -58,9 +62,13 @@ class LaptopWatchEvidenceModule(private val app: ReactApplicationContext)
                 require(input.getString("method") == "GET")
                 require(input.getString("bodyBase64") == "")
                 val headers = input.getMap("headers") ?: error("Missing signed headers")
-                val fields = listOf("X-LaptopWatch-Device", "X-LaptopWatch-Nonce",
-                    "X-LaptopWatch-Timestamp", "X-LaptopWatch-Signature")
-                require(fields.all { !headers.isNull(it) && (headers.getString(it)?.length ?: 0) in 1..256 })
+                val fields = listOf(
+                    "X-LaptopWatch-Device", "X-LaptopWatch-Nonce",
+                    "X-LaptopWatch-Timestamp", "X-LaptopWatch-Signature",
+                )
+                require(fields.all {
+                    !headers.isNull(it) && (headers.getString(it)?.length ?: 0) in 1..256
+                })
                 val expected = ByteArray(32) { i ->
                     pin.substring(i * 2, i * 2 + 2).toInt(16).toByte()
                 }
@@ -73,7 +81,7 @@ class LaptopWatchEvidenceModule(private val app: ReactApplicationContext)
                         if (chain.isEmpty()) throw CertificateException("No desktop certificate")
                         chain[0].checkValidity()
                         if (!MessageDigest.isEqual(
-                            MessageDigest.getInstance("SHA-256").digest(chain[0].encoded), expected
+                            MessageDigest.getInstance("SHA-256").digest(chain[0].encoded), expected,
                         )) throw CertificateException("Owner certificate mismatch")
                     }
                 }
@@ -83,8 +91,9 @@ class LaptopWatchEvidenceModule(private val app: ReactApplicationContext)
                     .sslSocketFactory(tls.socketFactory, trust)
                     .hostnameVerifier { candidate, _ -> candidate == host }
                     .connectTimeout(4, TimeUnit.SECONDS)
-                    .callTimeout(45, TimeUnit.SECONDS)
-                    .followRedirects(false).followSslRedirects(false)
+                    .callTimeout(60, TimeUnit.SECONDS)
+                    .followRedirects(false)
+                    .followSslRedirects(false)
                     .build()
                 val builder = Request.Builder().url("https://$host:$port$path")
                 for (field in fields) {
@@ -92,57 +101,45 @@ class LaptopWatchEvidenceModule(private val app: ReactApplicationContext)
                     require(value.all { it.code in 32..126 })
                     builder.header(field, value)
                 }
-                val directory = File(app.noBackupFilesDir, "evidence")
-                require(directory.isDirectory || directory.mkdirs()) { "Private storage not available" }
-                require(!directory.isSymbolicLink()) { "Unsafe evidence directory" }
-                val decrypted = File(directory, ".decrypted")
-                LaptopWatchEvidenceVault.prepare(decrypted)
+
+                val root = directory()
                 val kind = match.groupValues[1]
                 val id = match.groupValues[2]
                 val extension = if (kind == "photo") "jpg" else "mp4"
-                val file = File(directory, "$kind-$id.$extension.lwenc")
+                val file = LaptopWatchEvidenceVault.vaultFile(root, kind, id)
+                val decrypted = File(root, ".decrypted")
+                LaptopWatchEvidenceVault.prepare(decrypted)
                 val maximum = if (kind == "photo") 16L * 1024 * 1024 else 128L * 1024 * 1024
-                val pendingDirectory = File(directory, ".pending")
-                require(pendingDirectory.isDirectory || pendingDirectory.mkdirs())
-                require(!pendingDirectory.isSymbolicLink())
-                val tempFile = File(pendingDirectory, ".download-${UUID.randomUUID()}")
-                temp = tempFile
-                client.newCall(builder.get().build()).execute().use { response ->
-                    require(response.code == 200) { "Desktop evidence unavailable" }
-                    val contentType = response.header("Content-Type") ?: ""
-                    require(contentType.startsWith(if (kind == "photo") "image/jpeg" else "video/mp4"))
-                    val body = response.body ?: error("Empty evidence")
-                    var length = 0L
-                    body.byteStream().use { inputStream ->
-                        FileOutputStream(tempFile).use { output ->
-                            val buffer = ByteArray(16_384)
-                            while (true) {
-                                val n = inputStream.read(buffer)
-                                if (n < 0) break
-                                length += n
-                                require(length <= maximum) { "Evidence exceeds size limit" }
-                                output.write(buffer, 0, n)
-                            }
-                            output.fd.sync()
+
+                // Reopen an existing encrypted copy without requiring the laptop.
+                if (!file.exists()) {
+                    client.newCall(builder.get().build()).execute().use { response ->
+                        require(response.code == 200) { "Desktop evidence unavailable" }
+                        val contentType = response.header("Content-Type") ?: ""
+                        require(contentType.startsWith(
+                            if (kind == "photo") "image/jpeg" else "video/mp4",
+                        ))
+                        val body = response.body ?: error("Empty evidence")
+                        // Encrypt the response stream directly; no plaintext download staging file.
+                        body.byteStream().use { input ->
+                            LaptopWatchEvidenceVault.encryptStream(input, file, kind, id, maximum)
                         }
                     }
-                    require(length > 0) { "Evidence is empty" }
-                    if (!file.exists()) LaptopWatchEvidenceVault.encryptFile(tempFile, file, kind, id)
-                    require(file.isFile && !file.isSymbolicLink())
-                    tempFile.delete()
-                    val preview = LaptopWatchEvidenceVault.decryptToTemp(file, decrypted, kind, id)
-                    val result = Arguments.createMap()
-                    result.putString("uri", "file://${preview.absolutePath}")
-                    result.putString("vaultUri", "file://${file.absolutePath}")
-                    result.putDouble("sizeBytes", length.toDouble())
-                    result.putString("kind", kind)
-                    result.putString("id", id)
-                    promise.resolve(result)
+                } else {
+                    require(file.isFile && !file.isSymbolicLink()) { "Unsafe vault entry" }
                 }
+
+                val preview = LaptopWatchEvidenceVault.openLocal(root, kind, id)
+                val result = Arguments.createMap()
+                result.putString("uri", "file://${preview.absolutePath}")
+                result.putString("vaultUri", "file://${file.absolutePath}")
+                result.putDouble("sizeBytes", preview.length().toDouble())
+                result.putString("kind", kind)
+                result.putString("id", id)
+                result.putString("extension", extension)
+                promise.resolve(result)
             } catch (_: Exception) {
                 promise.reject("EVIDENCE_UNAVAILABLE", "Signed private evidence download failed")
-            } finally {
-                temp?.delete()
             }
         }
     }
@@ -151,11 +148,7 @@ class LaptopWatchEvidenceModule(private val app: ReactApplicationContext)
     fun openLocal(kind: String, id: String, promise: Promise) {
         executor.execute {
             try {
-                require(kind in setOf("photo", "video") && id.matches(Regex("[a-f0-9]{32}")))
-                val directory = File(app.noBackupFilesDir, "evidence")
-                val encrypted = File(directory, "$kind-$id.${if (kind == "photo") "jpg" else "mp4"}.lwenc")
-                val decrypted = File(directory, ".decrypted")
-                val preview = LaptopWatchEvidenceVault.decryptToTemp(encrypted, decrypted, kind, id)
+                val preview = LaptopWatchEvidenceVault.openLocal(directory(), kind, id)
                 promise.resolve("file://${preview.absolutePath}")
             } catch (_: Exception) {
                 promise.reject("EVIDENCE_OPEN_FAILED", "Private encrypted evidence could not be opened")
@@ -163,7 +156,19 @@ class LaptopWatchEvidenceModule(private val app: ReactApplicationContext)
         }
     }
 
-    private fun File.isSymbolicLink(): Boolean = Files.isSymbolicLink(toPath())
+    @ReactMethod
+    fun closePreview(kind: String, id: String, promise: Promise) {
+        executor.execute {
+            try {
+                LaptopWatchEvidenceVault.closePreview(directory(), kind, id)
+                promise.resolve(true)
+            } catch (_: Exception) {
+                promise.reject("EVIDENCE_PREVIEW_CLOSE_FAILED", "Private preview could not be closed")
+            }
+        }
+    }
+
+    private fun File.isSymbolicLink(): Boolean = java.nio.file.Files.isSymbolicLink(toPath())
 }
 
 class LaptopWatchEvidencePackage : ReactPackage {
