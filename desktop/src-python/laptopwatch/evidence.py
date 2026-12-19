@@ -187,6 +187,8 @@ class EvidenceRecorder:
             # never overwrite _thread/_last_result and lose forensic evidence.
             if self._thread is not None:
                 raise CaptureUnavailable("Finish the previous clip before starting another")
+            # Retry protection of any earlier raw recording before creating a new one.
+            self._recover_interrupted_recordings()
             self.storage_policy.require_room(8 * 1024 * 1024)
             cv2 = self._import_cv2()
             cap = self._open()
@@ -291,13 +293,14 @@ class EvidenceRecorder:
                             )
                         except (EvidenceCryptoError, OSError):
                             final_path.unlink(missing_ok=True)
-                            self._failure = "Evidence encryption failed; clip was not published"
+                            # Keep the raw recording under the private .pending
+                            # directory. A later start or process restart retries
+                            # encryption; do not destroy the only evidence copy.
+                            self._failure = "Evidence encryption failed; the recording is preserved privately for retry"
                         else:
                             self._last_result = VideoResult(
                                 evidence_id, self._frames, stored_bytes, final_path.name
                             )
-                        finally:
-                            # Never leave raw MP4 bytes in the evidence vault.
                             raw_path.unlink(missing_ok=True)
                             try:
                                 raw_path.parent.rmdir()
