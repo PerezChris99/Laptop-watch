@@ -325,7 +325,7 @@ async fn purge_expired_evidence(
     if !authenticated_health_probe(&secret).await {
         return Err("Authenticated desktop gateway is unavailable".into());
     }
-    let body = format!("{{\\"retention_days\\":{retention_days}}}");
+    let body = format!(r#"{{"retention_days":{retention_days}}}"#);
     owner_post_json(&secret, "/evidence/purge", &body).await
 }
 
