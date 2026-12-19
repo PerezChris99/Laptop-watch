@@ -85,3 +85,15 @@ export async function purgePrivateEvidence() {
   }
   await native.deleteAllLocal();
 }
+
+
+/** Remove the short-lived plaintext preview; keep the encrypted vault object. */
+export async function closeEvidencePreview(item) {
+  if (!item || !['photo', 'video'].includes(item.kind) ||
+      !/^[a-f0-9]{32}$/.test(item.id)) return;
+  const native = Platform.OS === 'ios'
+    ? NativeModules.LaptopWatchPinnedTransport
+    : NativeModules.LaptopWatchEvidence;
+  if (!native || typeof native.closePreview !== 'function') return;
+  await native.closePreview(item.kind, item.id);
+}

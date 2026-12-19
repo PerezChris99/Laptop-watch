@@ -3,7 +3,7 @@ import 'react-native-url-polyfill/auto';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { RTCView } from 'react-native-webrtc';
 import Video from 'react-native-video';
-import { downloadEvidence, exportEvidenceLocal, deleteEvidenceLocal, purgePrivateEvidence } from './net/evidence.js';
+import { downloadEvidence, exportEvidenceLocal, deleteEvidenceLocal, purgePrivateEvidence, closeEvidencePreview } from './net/evidence.js';
 import { signedRelayJson, normalizedRelayUrl } from './net/signedRelay.js';
 import { pushAvailable, registerPush, unregisterPush, reconcilePushOnForeground, pushEnrollmentStatus, pushStatusMessage } from './notifications/push.js';
 import { QrScanner } from './pairing/QrScanner.jsx';
@@ -176,6 +176,15 @@ export default function App() {
       if (mounted.current && Array.isArray(cached)) setAlerts(cached);
     }).catch(() => {});
   }, [paired?.desktopId]);
+
+  // Decrypted media is short-lived. Close it when leaving the Evidence tab
+  // or when the app backgrounds; the encrypted vault object remains.
+  useEffect(() => {
+    if (tab === 'Evidence' || !selectedMedia) return;
+    const current = selectedMedia;
+    setSelectedMedia(null);
+    closeEvidencePreview(current).catch(() => {});
+  }, [tab, selectedMedia]);
 
   // Live media is an explicit foreground-only action. Leaving the screen or
   // putting the app in the background terminates the receiver immediately.
@@ -591,7 +600,10 @@ export default function App() {
               setSelectedMedia(null); setNotice('Only the phone copy was removed.');
             }) },
           ])} />
-        <SecondaryButton title="Close preview" onPress={() => setSelectedMedia(null)} />
+        <SecondaryButton title="Close preview" onPress={() => perform(async () => {
+          await closeEvidencePreview(selectedMedia);
+          setSelectedMedia(null);
+        })} />
       </View>}
       <ConsentNotice>Files remain in app-private storage. Sharing is disabled until export permission, redaction and owner policy are separately verified.</ConsentNotice>
     </PaperCard>;
