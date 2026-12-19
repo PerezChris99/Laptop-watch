@@ -28,6 +28,7 @@ export default function App () {
   const [pending, setPending] = useState([])
   const [devices, setDevices] = useState([])
   const [evidence, setEvidence] = useState([])
+  const [evidenceRetentionDays, setEvidenceRetentionDays] = useState('90')
   const [incidents, setIncidents] = useState([])
   const [lastSeen, setLastSeen] = useState(null)
   const [audit, setAudit] = useState([])
@@ -292,6 +293,26 @@ export default function App () {
           {evidence.length === 0 ? <p className="empty">No evidence files yet. Arm from a paired phone, then capture a photo or video.</p> : <ul className="files">{evidence.map(e => <li key={e.name}><strong>{e.name}</strong><span>{(e.size / 1048576).toFixed(2)} MB</span></li>)}</ul>}
           <button disabled={!ready} onClick={() => execute('evidence-folder',
             () => invoke('open_evidence_directory'))}>Open private evidence folder</button>
+          <div className="panel">
+            <h3>Evidence retention and deletion</h3>
+            <p>Choose an age threshold and explicitly purge older local photographs and recordings. This runs inside the live recorder so an active recording is protected. Normal file deletion is not guaranteed secure erasure.</p>
+            <label htmlFor="evidenceRetentionDays">Delete evidence older than (days)</label>
+            <input id="evidenceRetentionDays" type="number" min="1" max="3650"
+              value={evidenceRetentionDays}
+              onChange={event => setEvidenceRetentionDays(event.target.value)} />
+            <button className="danger" disabled={!ready || !protecting || !!busy ||
+              !/^\\d+$/.test(evidenceRetentionDays) || Number(evidenceRetentionDays) < 1 ||
+              Number(evidenceRetentionDays) > 3650}
+              onClick={() => execute('purge-evidence', async () => {
+                const days = Number(evidenceRetentionDays)
+                if (!window.confirm(`Permanently delete local evidence older than ${days} days? Export anything you need first.`)) return
+                const raw = await invoke('purge_expired_evidence', { retentionDays: days })
+                const result = JSON.parse(raw)
+                setMessage(`${result.files_removed} evidence file(s) deleted. This is ordinary filesystem deletion, not secure erasure.`)
+                await refresh()
+              })}>Purge expired evidence</button>
+            {!protecting && <p className="muted">Start the desktop gateway to perform maintenance safely alongside the active evidence recorder.</p>}
+          </div>
           <p className="muted">Evidence remains on this laptop. Export or share manually only with the permission of affected people.</p>
         </>}
         {page === 'alerts' && <>

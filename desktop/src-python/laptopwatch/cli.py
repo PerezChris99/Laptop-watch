@@ -382,7 +382,7 @@ def main(argv: list[str] | None = None) -> int:
                 if re.fullmatch(r'[a-f0-9]{64}', owner_bearer) is None:
                     parser.error('Invalid owner health token')
                 import uvicorn
-                owner_app = create_owner_health_app(owner_bearer)
+                owner_app = create_owner_health_app(owner_bearer, evidence=evidence, audit=audit)
                 owner_server = uvicorn.Server(uvicorn.Config(
                     owner_app, host='127.0.0.1', port=args.owner_health_port,
                     log_level='error', access_log=False, server_header=False,

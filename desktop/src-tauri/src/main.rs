@@ -262,6 +262,68 @@ async fn audit_history(app: AppHandle) -> Result<String, String> {
     run_cli(&app, "audit-history", vec![]).await
 }
 
+async fn owner_post_json(secret: &str, path: &str, body: &str) -> Result<String, String> {
+    let future = async {
+        let mut socket = tokio::net::TcpStream::connect("127.0.0.1:8766")
+            .await.map_err(|_| "Owner maintenance channel unavailable")?;
+        let request = format!(
+            "POST {path} HTTP/1.1\\r\\nHost: 127.0.0.1:8766\\r\\nAuthorization: Bearer {secret}\\r\\nContent-Type: application/json\\r\\nContent-Length: {}\\r\\nConnection: close\\r\\n\\r\\n{body}",
+            body.as_bytes().len()
+        );
+        socket.write_all(request.as_bytes()).await
+            .map_err(|_| "Owner maintenance request failed")?;
+        let mut response = Vec::with_capacity(1024);
+        let mut chunk = [0u8; 1024];
+        while response.len() <= 8192 {
+            let count = socket.read(&mut chunk).await
+                .map_err(|_| "Owner maintenance response failed")?;
+            if count == 0 { break; }
+            response.extend_from_slice(&chunk[..count]);
+        }
+        if response.len() > 8192 {
+            return Err("Owner maintenance response exceeded limit".into());
+        }
+        let text = String::from_utf8(response)
+            .map_err(|_| "Owner maintenance response was invalid")?;
+        let (headers, payload) = text.split_once("\\r\\n\\r\\n")
+            .ok_or("Owner maintenance response was incomplete")?;
+        if !headers.starts_with("HTTP/1.1 200 ") {
+            return Err("Evidence maintenance was rejected".into());
+        }
+        let parsed: serde_json::Value = serde_json::from_str(payload)
+            .map_err(|_| "Owner maintenance response was invalid")?;
+        if parsed.get("files_removed").and_then(|v| v.as_u64()).is_none() ||
+           parsed.get("retention_days").and_then(|v| v.as_u64()).is_none() ||
+           parsed.get("secure_erasure").and_then(|v| v.as_bool()) != Some(false) {
+            return Err("Owner maintenance response was incomplete".into());
+        }
+        Ok::<String, String>(payload.to_string())
+    };
+    tokio::time::timeout(Duration::from_secs(4), future).await
+        .map_err(|_| "Owner maintenance request timed out".to_string())?
+}
+
+#[tauri::command]
+async fn purge_expired_evidence(
+    retention_days: u32,
+    state: State<'_, CompanionState>,
+) -> Result<String, String> {
+    if !(1..=3650).contains(&retention_days) {
+        return Err("Retention must be between 1 and 3650 days".into());
+    }
+    let running = state.0.lock().map_err(|_| "Process state unavailable")?.is_some();
+    if !running {
+        return Err("Start the signed desktop gateway before purging evidence".into());
+    }
+    let secret = state.6.lock().map_err(|_| "Health secret unavailable")?
+        .clone().ok_or("Owner maintenance channel unavailable")?;
+    if !authenticated_health_probe(&secret).await {
+        return Err("Authenticated desktop gateway is unavailable".into());
+    }
+    let body = format!("{{\\"retention_days\\":{retention_days}}}");
+    owner_post_json(&secret, "/evidence/purge", &body).await
+}
+
 #[tauri::command]
 fn dashboard_snapshot(app: AppHandle) -> Result<String, String> {
     let directory=state_dir(&app)?;
@@ -629,7 +691,7 @@ fn main() {
             pending_pairs, paired_devices, dashboard_snapshot, companion_health,
             location_snapshot, audit_history,
             approve_pending, reject_pending, revoke_device, billing_action,
-            evidence_files, open_evidence_directory, start_companion, stop_companion
+            evidence_files, open_evidence_directory, purge_expired_evidence, start_companion, stop_companion
         ])
         .build(tauri::generate_context!())
         .expect("LaptopWatch desktop initialization failed")
