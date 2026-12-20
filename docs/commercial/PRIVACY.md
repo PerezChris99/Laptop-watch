@@ -1,6 +1,6 @@
 # LaptopWatch — privacy policy draft
 
-**DRAFT — NOT A PUBLISHED PRIVACY POLICY.** Publication requires confirmed company name, address, support email, actual deployed data flows, retention controls, and legal review. This document is future policy language, not a claim that the unreleased prototype satisfies it.
+**DRAFT — NOT A PUBLISHED PRIVACY POLICY.** Publication requires confirmed company name, address, support email, exact production data flows, deployed retention configuration, provider contracts and legal review. This is not evidence that any third-party service or production build has passed acceptance.
 
 **Effective date:** To be assigned at launch.  
 **Provider/controller:** [Legal entity or sole proprietor name — required].  
@@ -18,12 +18,12 @@ LaptopWatch is intended to help a device owner monitor their own laptop and surr
 - **Security events:** event type, timestamps, device status, user-selected action, and linked snapshot identifiers.
 - **Device and network:** device identifiers, pairing public keys, certificate fingerprints, IP/network metadata and diagnostics necessary to establish connections.
 - **Account/billing (if commercial features launch):** entitlement, plan/device allocation and payment provider transaction references; payment card numbers must stay with the Merchant of Record.
-- **Location (only if real location feature is later built):** source and accuracy of location, subject to explicit consent. A laptop does not inherently provide a meter-level GPS fix.
+- **Location (optional relay):** last-seen location fixes, source, accuracy and timestamps may be sent to the owner-configured relay after location permission and explicit feature enablement. Accuracy depends on the attached GNSS receiver or other disclosed provider; a laptop does not inherently provide a meter-level GPS fix.
 - **Biometric recognition:** not offered as a verified live feature in the current prototype. Any future face identification requires an additional documented legal basis, opt-in and risk assessment.
 
 ## Where data flows
 
-The v1 **design target** is local video/evidence storage on the user's devices. WebRTC media will be encrypted in transit. If the user enables WAN operation, optional signaling and TURN relay providers may process service metadata and relay encrypted traffic; they can observe IP addresses and connection times even without decrypting media. Push notification and license/payment integrations may process service tokens and metadata where enabled. A final production inventory must enumerate every provider and what it receives. Do not claim a zero-third-party flow until those integrations are audited.
+The default design keeps evidence on the user's devices. WebRTC media is intended to be encrypted in transit. If WAN operation is configured, owner-selected signaling/TURN providers may process IP addresses, connection times and encrypted relay traffic. The optional location/incident relay stores encrypted last-seen location and incident metadata; it does not need camera frames or audio. Android FCM support can send generic incident notifications and uses a phone push token; Firebase may process token/device delivery metadata. iOS currently supports local foreground alerts only; APNs remote delivery is not implemented. Paddle billing, when configured, processes customer and transaction metadata as Merchant of Record. A production inventory must enumerate every provider, geography, data category and retention setting.
 
 ## Purpose and lawful basis
 
@@ -35,11 +35,11 @@ Camera and microphone activity must be visibly indicated on desktop/phone. Users
 
 ## Retention and deletion
 
-**Proposed, not implemented:** Free 7 days; Pro 90 days; Business 1 year, configurable to shorter where required. Real deletion/export/retention scheduler must exist and be tested before these promises appear on a public site. Local recordings and exports remain in user-chosen directories until removed. Account deletion and the downstream processor deletion process must be defined before cloud/licensing features launch.
+**Implemented in source, not yet operationally accepted:** the optional relay has separate owner-configurable retention settings for encrypted last-seen GPS history and incident metadata/delivery receipts. Each setting accepts 1–365 days and defaults to 30 days; the owner must configure the value before deployment and test expiry on the deployed database. Billing email verification/recovery challenges expire after 15 minutes and are single-use. Account closure erases customer email identity, outstanding email challenges, device keys and replay nonces, while minimum billing/subscription cancellation records remain for reconciliation and legal accounting. Off-host backups are not automatically erased by the application retention scheduler. Local recordings/exports remain in user-chosen locations until removed. Do not promise a tier-based schedule or complete backup erasure until production retention, backup rotation and processor deletion are validated.
 
 ## Security safeguards
 
-Pair-specific public-key authentication, encrypted media, local key protection, replay protection, access limits, tamper-evident audit and signed updates are implementation **requirements**, not currently verified product claims. Users should enable OS disk encryption, login passwords and device updates.
+Source includes pair-specific public-key authentication, encrypted local evidence and relay data, replay protection, access limits and signed license leases. Their production configuration, OS credential-store behaviour, key rotation/recovery, signed update pipeline and security efficacy remain **unverified** until independent and platform-specific acceptance. Users should enable OS disk encryption, login passwords and device updates.
 
 ## Sharing and international transfers
 
@@ -47,7 +47,7 @@ No sale of personal content is intended. Any Merchant of Record, signaling, rela
 
 ## Individual rights and contact
 
-Provide a real channel for access, correction, export, deletion, objections and complaints, subject to law and third-party privacy rights. The controller must document response deadlines and any national representative/authority information required for each launch market.
+Provide a real channel for access, correction, export, deletion, objections and complaints, subject to law and third-party privacy rights. The controller must document response deadlines and any national representative/authority information required for each launch market. Current source does not establish a complete self-service data-subject request portal or prove processor/backup deletion; implement an operational request workflow before launch.
 
 ## Children and bystanders
 
