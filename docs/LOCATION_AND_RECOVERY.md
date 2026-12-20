@@ -42,7 +42,7 @@ The source path now exists end to end:
 - `RemoteLocationPoller` retries queued fixes while the desktop process is running. It acknowledges a local fix only after the relay returns a matching receipt with the expected event ID and exact request-body SHA-256. Retry uses bounded backoff; a brief or captive Internet connection can still be missed.
 - The optional relay accepts signed desktop reports, encrypts the stored location using its deployment key, and exposes signed phone retrieval of the remote last-seen record. The phone labels this as **LAST SEEN**, never as a live laptop fix.
 - The mobile Location screen can retrieve and display the remote last-seen coordinate, timestamp and reported accuracy. It does not infer the laptop's location from the phone's own GPS.
-- Relay location history has a separate owner-configurable retention setting of 1–365 days (30-day default), plus an explicit clear endpoint. Backup copies follow the separate backup rotation policy.
+- Local desktop GNSS history has its own `--location-retention-days` policy (1–365 days, 30-day default), cleaned at startup, access, ingestion and periodically while the desktop service runs. Local verified-incident metadata has a separate `--incident-retention-days` setting with the same range/default and periodic cleanup. - The optional relay independently configures `LW_RELAY_LOCATION_RETENTION_DAYS` and `LW_RELAY_INCIDENT_RETENTION_DAYS` (each 1–365 days, 30-day default), plus explicit clear endpoints. Local camera/photo/video evidence is deliberately not auto-deleted by these metadata policies; use the explicit owner-only `purge-evidence --retention-days N` command after preserving anything required. Backup copies follow the separate backup rotation policy.
 
 Operational steps:
 
