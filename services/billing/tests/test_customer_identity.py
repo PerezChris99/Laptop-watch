@@ -66,7 +66,7 @@ def test_verified_email_creates_one_time_invite_and_offline_recovery_code(tmp_pa
         timestamp, nonce = NOW, enc(secrets.token_bytes(16))
         pub = enc(public(key))
         digest = hashlib.sha256(invite.encode("ascii")).hexdigest()
-        message = "\\n".join([
+        message = "\n".join([
             "LW-ENROLL-1", account, device, pub, str(timestamp), nonce, digest, "",
         ]).encode()
         enrollment = client.post("/v1/accounts/enroll", json={
@@ -115,8 +115,10 @@ def test_recovery_requires_email_token_recovery_code_and_new_device_signature(tm
         def enroll(device, key, invite):
             timestamp, nonce, pub = NOW, enc(secrets.token_bytes(16)), enc(public(key))
             digest = hashlib.sha256(invite.encode("ascii")).hexdigest()
-            message = (f"LW-ENROLL-1\n{account}\\n{device}\\n{pub}\\n"
-                       f"{timestamp}\\n{nonce}\\n{digest}\\n").encode()
+            message = (
+                f"LW-ENROLL-1\n{account}\n{device}\n{pub}\n"
+                f"{timestamp}\n{nonce}\n{digest}\n"
+            ).encode()
             return client.post("/v1/accounts/enroll", json={
                 "account_id": account, "device_id": device, "public_key": pub,
                 "invite_code": invite, "timestamp": timestamp, "nonce": nonce,
@@ -129,7 +131,7 @@ def test_recovery_requires_email_token_recovery_code_and_new_device_signature(tm
         nonce, timestamp, pub = enc(secrets.token_bytes(16)), NOW, enc(public(new_key))
         email_digest = hashlib.sha256(recovery_token.encode("ascii")).hexdigest()
         recovery_digest = hashlib.sha256(recovery.encode("ascii")).hexdigest()
-        challenge = "\\n".join([
+        challenge = "\n".join([
             "LW-RECOVER-1", account, new_device, pub, str(timestamp), nonce,
             email_digest, recovery_digest, "",
         ]).encode()
@@ -167,7 +169,7 @@ def test_recovery_bad_code_counts_toward_five_attempt_limit(tmp_path):
             bad_code = enc(secrets.token_bytes(32))
             email_digest = hashlib.sha256(token.encode()).hexdigest()
             recovery_digest = hashlib.sha256(bad_code.encode()).hexdigest()
-            msg = "\\n".join([
+            msg = "\n".join([
                 "LW-RECOVER-1", account, device, pub, str(timestamp), nonce,
                 email_digest, recovery_digest, "",
             ]).encode()
