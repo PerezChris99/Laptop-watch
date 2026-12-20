@@ -1416,6 +1416,41 @@ export default function App() {
               padding: 12,
               marginBottom: 8,
             }}
+            value={accountInput}
+            onChangeText={setAccountInput}
+            autoCapitalize="none"
+            autoCorrect={false}
+            accessibilityLabel="Customer account UUID"
+            placeholder="Customer account UUID supplied by operator"
+          />
+                    <TextInput
+            style={{
+              backgroundColor: c.surface,
+              borderWidth: 1,
+              borderColor: c.hairline,
+              borderRadius: 8,
+              color: c.ink,
+              padding: 12,
+              marginBottom: 8,
+            }}
+            value={billingInput}
+            onChangeText={setBillingInput}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            accessibilityLabel="Approved billing HTTPS hostname"
+            placeholder="https://billing.example.com"
+          />
+                    <TextInput
+            style={{
+              backgroundColor: c.surface,
+              borderWidth: 1,
+              borderColor: c.hairline,
+              borderRadius: 8,
+              color: c.ink,
+              padding: 12,
+              marginBottom: 8,
+            }}
             value={emailInput}
             onChangeText={setEmailInput}
             autoCapitalize="none"
@@ -1538,41 +1573,8 @@ export default function App() {
               })
             }
           />
-          <TextInput
-            style={{
-              backgroundColor: c.surface,
-              borderWidth: 1,
-              borderColor: c.hairline,
-              borderRadius: 8,
-              color: c.ink,
-              padding: 12,
-              marginBottom: 8,
-            }}
-            value={accountInput}
-            onChangeText={setAccountInput}
-            autoCapitalize="none"
-            autoCorrect={false}
-            accessibilityLabel="Customer account UUID"
-            placeholder="Customer account UUID supplied by operator"
-          />
-          <TextInput
-            style={{
-              backgroundColor: c.surface,
-              borderWidth: 1,
-              borderColor: c.hairline,
-              borderRadius: 8,
-              color: c.ink,
-              padding: 12,
-              marginBottom: 8,
-            }}
-            value={billingInput}
-            onChangeText={setBillingInput}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            accessibilityLabel="Approved billing HTTPS hostname"
-            placeholder="https://billing.example.com"
-          />
+
+
           <SecondaryButton
             title="Save billing connection"
             disabled={busy}
