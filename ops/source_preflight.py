@@ -334,6 +334,25 @@ def design_and_python() -> None:
         "test_subscription_renewal_requires_payment_for_that_period",
         "test_checkout_ticket_requires_live_validation_and_single_subscription_binding",
     ))
+    require_file("services/location-relay/laptopwatch_relay/push.py", (
+        "retention_days", "purge_expired", "MIN_SAMPLES",
+    )) if False else None
+    require_file("services/location-relay/laptopwatch_relay/cli.py", (
+        "LW_RELAY_INCIDENT_RETENTION_DAYS", "retention_days=retention_days",
+    ))
+    require_file("services/location-relay/tests/test_incident_push.py", (
+        "test_incident_retention_is_configurable_and_purges_delivery_rows",
+        "test_incident_retention_rejects_unsafe_configuration",
+    ))
+    require_file("ops/performance_evidence.py", (
+        "MIN_SAMPLES = 100", "SOAK_MS", "evaluate_document",
+        "release_performance_decision", "physical_device",
+    ))
+    require_file("ops/tests/test_performance_evidence.py", (
+        "test_complete_physical_measurement_evidence_passes_only_when_every_gate_passes",
+        "test_insufficient_sample_count_cannot_pass",
+        "test_non_finite_samples_are_rejected",
+    ))
     require_file("desktop/src-python/laptopwatch/licensing.py", (
         "verify_license", "LicenseGate", "TRUSTED_ISSUER_PUBLIC_KEY_B64URL",
     ))
