@@ -82,7 +82,10 @@ New role-restricted, signed endpoints:
 The relay encrypts incident metadata and each phone FCM token with AES-GCM
 using a separate per-deployment private key file. Its push delivery scheduler
 persists pending events and retries failed provider submissions with exponential
-backoff. Only event ID, desktop UUID and generic event kind are sent in an FCM
+backoff. Incident reports and their delivery receipts are retained for a
+configurable 1–365 days (default 30) using
+`LW_RELAY_INCIDENT_RETENTION_DAYS`. Cleanup runs at ingestion and hourly;
+the value must be reviewed against each owner's legal and operational needs. Only event ID, desktop UUID and generic event kind are sent in an FCM
 message. No images, raw recordings, location coordinates or private Ed25519
 keys are forwarded to Firebase.
 
