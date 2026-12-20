@@ -19,7 +19,7 @@ and [the retirement record](KOTLIN_RETIREMENT.md).
 | Desktop engine | Python FastAPI signed pairing/commands, camera, incident model gate, audit, GNSS and chunked AES-GCM evidence vault | Complete pytest, keyring/evidence migration, webcam/MP4/WebRTC/audio, adversarial network and OS |
 | Relay/FCM | Owner-provisionable encrypted HTTPS metadata relay; Android FCM registration + rotation | DNS/HTTPS, identity/FCM credentials, delivery, backups, Doze/outage |
 | Persistence | SQLite nonce/replay/history; Keychain phone seeds + SQLCipher mobile cache | Key-loss/reinstall, migration, retention, deletion, backup and tamper tests |
-| Legal/commercial | Proprietary source LICENSE; Paddle-backed billing, operator-invite enrollment, source checkout UI and desktop signed lease enforcement; 21 passing isolated billing tests plus 3 standalone client tests; draft website/privacy/EULA | Actual merchant approval, mobile entitlement/store billing, customer recovery, full checkout sandbox and refund/dispute operations, stores, support |
+| Legal/commercial | Proprietary source LICENSE; Paddle billing backend, signed device leases, self-service email-verified signup, one-use device enrollment, dual-proof account recovery, account closure, mobile customer UI, SMTP adapter, configurable relay retention | Live SMTP/Paddle acceptance, release issuer pin, installed paid mobile entitlement proof, APNs, signed distribution, independent security/legal approval, stores/support |
 
 ## What was removed
 
@@ -41,8 +41,8 @@ independent penetration tests, or certify physical-device behavior.
 ## STOP-SHIP: concrete unexecuted checks
 
 - [ ] Real merchant-sandbox checkout, verified SMTP delivery, mobile paid entitlement enforcement in an independently pinned release, account deletion and dispute/refund reconciliation. Self-service signup, email verification, one-time device enrollment and dual-factor recovery now exist in source; real provider acceptance is not done.
-- [ ] Fully materialized clean checkout; exact reviewed mobile/desktop npm,
-      Cargo, Pod and transitive dependency locks and supply-chain audits.
+- [x] Tracked mobile/desktop npm, Cargo, CocoaPods and Python dependency locks are present and consumed by CI.
+- [ ] Independent dependency provenance, third-party license and SBOM review; reproducibility from a clean clone.
 - [ ] Executed `python ops/source_preflight.py`, full Python + relay pytest,
       protocol/JS tests, Jest, lint, JS check and desktop Vitest on that commit.
 - [ ] Cargo build/test and packaged Tauri sidecar on Windows/macOS/Linux.
@@ -52,7 +52,7 @@ independent penetration tests, or certify physical-device behavior.
       non-owner API attempts, real phone pairing and all signed controls.
 - [ ] Physical camera/MP4/WebRTC/optional mic, ICE/TURN, network handoff and
       24-hour thermal, battery and process stability benchmarks.
-- [ ] Genuine GNSS receiver, opt-in relay DNS/TLS/backups, real Firebase FCM
+- [ ] Genuine GNSS receiver, opt-in relay DNS/TLS/backups, actual configurable retention and deletion acceptance, real Firebase FCM
       and permitted model weights with measured false-positive accuracy.
 - [ ] Commercial issuer public key provisioned and verified signed installer; execute and review desktop OS credential-store protection and encrypted-evidence migration on Windows/macOS/Linux, independent privacy/security assessment, approved signing/updater and recovery strategy.
 - [ ] Owner-approved licensing/legal terms, privacy, disclosure, payment,
