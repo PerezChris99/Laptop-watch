@@ -103,6 +103,7 @@ def test_cli_verifies_original_raw_log_hash_before_reporting(tmp_path):
     assert main([
         "--input", str(evidence_path),
         "--raw-log", str(raw_log),
+        "--expected-build-sha", "a" * 40,
         "--output", str(output_path),
     ]) == 2
 
