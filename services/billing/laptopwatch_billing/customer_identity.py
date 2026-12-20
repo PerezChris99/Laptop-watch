@@ -14,7 +14,27 @@ import uuid
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-from .app import dec, enc, strict_uuid
+_B64 = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+def enc(data: bytes) -> str:
+    import base64
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def dec(value: str, size: int | None = None) -> bytes:
+    import base64
+    if not isinstance(value, str) or not _B64.fullmatch(value) or len(value) > 2048:
+        raise ValueError("invalid base64url")
+    raw = base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+    if enc(raw) != value or (size is not None and len(raw) != size):
+        raise ValueError("invalid base64url length")
+    return raw
+
+
+def strict_uuid(value: str) -> str:
+    return str(uuid.UUID(str(value)))
+
 
 _EMAIL = re.compile(r"^[^\s@<>]{1,64}@[^\s@<>]{1,189}\.[^\s@<>]{2,63}$")
 
@@ -38,15 +58,14 @@ class CustomerIdentityStore:
     def __init__(self, store):
         self.store = store
         with store.tx() as db:
-            db.executescript("""
-              CREATE TABLE IF NOT EXISTS customer_identities(
+            db.execute("""CREATE TABLE IF NOT EXISTS customer_identities(
                 account_id TEXT PRIMARY KEY,
                 email TEXT NOT NULL UNIQUE,
                 recovery_code_hash TEXT NOT NULL,
                 verified_at INTEGER NOT NULL,
                 created_at INTEGER NOT NULL,
-                FOREIGN KEY(account_id) REFERENCES accounts(id));
-              CREATE TABLE IF NOT EXISTS account_email_challenges(
+                FOREIGN KEY(account_id) REFERENCES accounts(id))""")
+            db.execute("""CREATE TABLE IF NOT EXISTS account_email_challenges(
                 token_hash TEXT PRIMARY KEY,
                 email TEXT NOT NULL,
                 account_id TEXT,
@@ -54,10 +73,9 @@ class CustomerIdentityStore:
                 created_at INTEGER NOT NULL,
                 expires_at INTEGER NOT NULL,
                 consumed_at INTEGER,
-                attempts INTEGER NOT NULL DEFAULT 0);
-              CREATE INDEX IF NOT EXISTS idx_email_challenges_rate
-                ON account_email_challenges(email,purpose,created_at);
-            """)
+                attempts INTEGER NOT NULL DEFAULT 0)""")
+            db.execute("""CREATE INDEX IF NOT EXISTS idx_email_challenges_rate
+                ON account_email_challenges(email,purpose,created_at)""")
 
     @staticmethod
     def _new_token() -> str:
@@ -138,9 +156,13 @@ class CustomerIdentityStore:
             raise ValueError("stale recovery proof")
         if not isinstance(recovery_code, str) or len(recovery_code) > 128:
             raise ValueError("invalid recovery code")
+        dec(email_token, 32)
+        dec(recovery_code, 32)
         token_digest = _token_hash(email_token)
         recovery_digest = _token_hash(recovery_code)
         dec(nonce, 16)
+        if not isinstance(public_key, bytes) or len(public_key) != 32:
+            raise ValueError("invalid recovery public key")
         Ed25519PublicKey.from_public_bytes(public_key)
         recovery_message = (
             f"LW-RECOVER-1\n{account_id}\n{device_id}\n{enc(public_key)}\n"
