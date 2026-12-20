@@ -45,7 +45,7 @@ def test_local_manual_pairing_accepts_explicit_approval(tmp_path, monkeypatch):
     pub = b64url(key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw))
     monkeypatch.setattr('builtins.input', lambda prompt: 'PAIR')
     assert main(['--state-dir', str(tmp_path), 'pair', '--device-id', device,
-                 '--public-key-b64url', pub]) == 0
+                 f'--public-key-b64url={pub}']) == 0
     assert (tmp_path / 'audit.jsonl').exists()
     assert main(['--state-dir', str(tmp_path), 'revoke', '--device-id', device]) == 0
     assert len((tmp_path / 'audit.jsonl').read_text().splitlines()) == 2
@@ -58,7 +58,7 @@ def test_local_pairing_denied_without_approval(tmp_path, monkeypatch):
     pub = b64url(key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw))
     monkeypatch.setattr('builtins.input', lambda prompt: 'NO')
     assert main(['--state-dir', str(tmp_path), 'pair', '--device-id', device,
-                 '--public-key-b64url', pub]) == 1
+                 f'--public-key-b64url={pub}']) == 1
 
 
 def test_legacy_pem_identity_migrates_without_changing_public_identity(tmp_path):
