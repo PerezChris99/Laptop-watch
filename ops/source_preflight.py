@@ -335,6 +335,14 @@ def design_and_python() -> None:
         "test_recovery_requires_email_token_recovery_code_and_new_device_signature",
         "test_recovery_bad_code_counts_toward_five_attempt_limit",
     ))
+    require_file("services/billing/laptopwatch_billing/email_delivery.py", (
+        "SMTP_SSL", "starttls", "create_default_context",
+    ))
+    require_file("services/billing/tests/test_email_delivery.py", (
+        "test_starttls_is_mandatory_for_submission_ports",
+        "test_implicit_tls_is_used_for_port_465",
+        "test_incomplete_or_unsafe_smtp_configuration_is_rejected",
+    ))
     require_file("services/billing/tests/test_billing.py", (
         "test_webhook_verifier_tampering_and_replay", "test_device_caps_fail_closed",
         "test_subscription_renewal_requires_payment_for_that_period",
