@@ -33,31 +33,34 @@ The requested ideal is precise GPS even after a laptop is stolen, continuous ope
 
 The CLI `serve --enable-gpsd` explicitly enables provider sampling. The gateway exposes **signed** `GET /api/location/last-seen` and `POST /api/location/refresh`. With no configured real provider or valid fix, the API reports unavailable instead of fabricated location. Last-seen values become stale with age even if no new data arrives.
 
-## Remote reconstruction after theft — not yet implemented
+## Remote last-seen reconstruction — implemented in source, not field-verified
 
-```mermaid
-flowchart TD
-    A[Real on-device fix] --> B[Local durable last-seen store]
-    B --> C[Pending authenticated report queue]
-    C --> D{Verified network path and consent?}
-    D -->|No| E[Keep queued while laptop is awake or until next startup]
-    E --> D
-    D -->|Yes| F[Future signed + TLS-pinned remote receiver]
-    F --> G[Durable receipt]
-    G --> H[Acknowledge queued report]
-    F --> I[Phone reads last delivered location]
-```
+The source path now exists end to end:
 
-The following systems are **required** before stolen-laptop retrieval can be claimed:
+- The desktop CLI accepts an owner-configured `--relay-url` only alongside explicit `--enable-gpsd` consent. It requires a paired desktop identity and a current signed paid entitlement for the remote-location capability.
+- `SignedLocationSender` sends GNSS fixes to the owner relay over HTTPS, rejects redirects, signs the request with the paired desktop Ed25519 key and optionally carries the signed license lease.
+- `RemoteLocationPoller` retries queued fixes while the desktop process is running. It acknowledges a local fix only after the relay returns a matching receipt with the expected event ID and exact request-body SHA-256. Retry uses bounded backoff; a brief or captive Internet connection can still be missed.
+- The optional relay accepts signed desktop reports, encrypts the stored location using its deployment key, and exposes signed phone retrieval of the remote last-seen record. The phone labels this as **LAST SEEN**, never as a live laptop fix.
+- The mobile Location screen can retrieve and display the remote last-seen coordinate, timestamp and reported accuracy. It does not infer the laptop's location from the phone's own GPS.
+- Relay location history has a separate owner-configurable retention setting of 1–365 days (30-day default), plus an explicit clear endpoint. Backup copies follow the separate backup rotation policy.
 
-- Authenticated and end-to-end private remote location sink/relay (hosted by customer or product), reachable whenever the awake laptop is online.
-- Desktop startup/session integration, NetworkChange and Resume hooks to trigger immediate retry and refresh; backoff and heartbeat when online (subject to OS restrictions).
-- Delivery confirmation semantics, expiry/retention, explicit owner account access, device revoke and consent revocation with deletion.
-- Pinned TLS, signed reports, server-side timestamping, anti-replay and encrypted storage in the trusted location service.
-- Android phone native pairing, background push, correct display of freshness, accuracy and signal source. "Last seen" must refer to the latest **remote-received** record, not only the unreadable local database on a stolen laptop.
-- Native Windows/macOS privacy-consented location sources for devices without GNSS; never invent one-meter precision. Real hardware and cross-platform sleep/wake testing.
+Operational steps:
 
-**Brief Internet reconnect:** The local queue is implemented; **instant remote ping is not**. Once trusted delivery is integrated, a network event may schedule a send promptly while the laptop runs, but short or captive connections may still fail. Report successful receipt and original measurement timestamp separately.
+1. Configure and verify the owner's DNS, TLS reverse proxy, relay enrollment and encrypted storage/key backup. The included relay Compose/Caddy source is not a live hosted service.
+2. Pair the phone and desktop. Enable the owner's actual GNSS receiver and explicit location consent on the desktop.
+3. Configure the same HTTPS relay URL on the desktop and mobile app. Set and record the intended location and incident retention values.
+4. Test signed report acceptance, receipt mismatch, replay rejection, offline queueing, reconnection, stale timestamps, phone retrieval while the laptop is offline, device revocation, clear/delete and backup rotation.
+5. Preserve redacted request/receipt logs and the exact build SHA. Never record a location as LIVE merely because it was recently received by the relay.
+
+The following limitations still apply:
+
+- The service only runs while the laptop is powered and its user-mode process is scheduled. Normal sleep, hibernation, power loss or a wiped disk can stop updates.
+- Retry is periodic/backoff-driven while the process is alive; there is no guarantee that a very short network blip completes a report.
+- A genuine GNSS receiver and valid fix are required for the desktop's current location source. Native laptop OS/Wi-Fi positioning providers are not implemented in this path.
+- The relay is optional and must be deployed by the owner. Public DNS/TLS, key custody, monitoring, backup rotation, data residency and operational support have not been provisioned or tested here.
+- The source path has automated tests, but no end-to-end test against a real external relay, GNSS hardware, a physical Android handset, sleep/resume or a stolen-device scenario has been performed.
+
+**Brief Internet reconnect:** queued reports are retried with bounded backoff while the desktop service is running. A matching signed durable receipt is required before the local queue marks a report delivered. This is not an instant-ping guarantee. Report both the original GNSS observation time and the relay receipt time.
 
 ## Sleep, lid closed, stolen device
 
