@@ -109,9 +109,18 @@ Before issuing invitations, the proprietor MUST embed the authentic issuer
 distribute through a reviewed signed build; blank means free-only/fail closed.
 The merchant's API response cannot update that trust anchor.
 
-Public account signup, email verification and cross-device account recovery remain **incomplete**; device activation still uses a one-time operator invitation. The mobile app now contains a signed, device-bound lease verifier, a Paddle-host allowlisted customer portal action and explicit account closure, but its issuer public-key trust anchor is blank in the default source build, so paid entitlements remain disabled until a reviewed release key is pinned. Native mobile/store purchases are not implemented. Real hosted merchant acceptance remains **incomplete**. The checkout page must be tested
-against Paddle's real sandbox, including CSP/frame/network calls, before
-enabling any production customer payments.
+Self-service email registration and recovery are implemented in source, but cannot be enabled until a trusted SMTP sender is provisioned and verified. Email challenges are rate-limited per address, stored as hashes, and never returned by registration/recovery APIs. Recovery requires both the emailed token and a separate offline recovery code plus a signed replacement-device proof. This is not a password-based web account or a general-purpose customer portal login. The mobile app contains a signed, device-bound lease verifier and Paddle-host allowlisted portal action, but its issuer public-key trust anchor is blank in the default source build, so mobile paid entitlements remain disabled until a reviewed release key is pinned. Native mobile/store purchases are not implemented. Real hosted merchant acceptance remains **incomplete**. Test SMTP delivery, Paddle sandbox checkout, portal, renewals, refunds, disputes, cancellation and all webhook event orderings before enabling payments.
+
+## Customer identity email configuration
+
+The billing service can send verification and recovery mail using an owner-controlled SMTP account. Set all of the following through the deployment secret manager; never commit real values:
+
+- `LW_EMAIL_SMTP_HOST`
+- `LW_EMAIL_SMTP_PORT` (587 with mandatory STARTTLS, or 465 with implicit TLS)
+- `LW_EMAIL_SMTP_USERNAME` and `LW_EMAIL_SMTP_PASSWORD` (both or neither)
+- `LW_EMAIL_FROM`
+
+When no sender is configured, the self-service registration/recovery endpoints return HTTP 503 and no account is created. The service does not silently downgrade to unencrypted SMTP. Verify SPF, DKIM, DMARC, delivery, bounce handling and account ownership with the chosen mail provider before enabling the feature. Mailbox access is one recovery factor, not a substitute for protecting the offline recovery code.
 
 ## Operational requirements
 

@@ -143,8 +143,9 @@ docs/                       Architecture, parity, threat model, release runbooks
 
 The deleted Kotlin Compose app and root Gradle build remain recoverable from
 Git history. Android **Kotlin native adapters inside the React Native app**
-are still required; those are not the retired product. No additional branches
-or GitHub Actions workflows are used.
+are still required; those are not the retired product. Use only the existing
+`perez` branch for development and `main` for integration/release. The tracked
+GitHub Actions workflows validate both branches and pull requests.
 
 ## Development and verification
 
@@ -219,6 +220,10 @@ See [scenarios](docs/SCENARIOS.md), [architecture](docs/ARCHITECTURE.md),
 [status](docs/STATUS.md) and [commercial policy drafts](docs/commercial/).
 
 
+### Customer identity lifecycle update — 20 December 2026
+
+Self-service customer signup now uses one-time email verification; device enrollment uses a separate high-entropy invitation. Account recovery requires a second offline recovery code and proof from a newly paired phone, revokes previous device keys and rotates the recovery code. The feature fails closed until secure SMTP delivery is configured. This is source integration, not live email-provider or physical-device acceptance.
+
 ### 16 November 2026 engineering update
 
 Account closure now has a persisted merchant cancellation queue,
@@ -241,6 +246,15 @@ release preflight checks the same independently verified issuer key in the
 desktop and mobile clients. These are source changes, not proof of a
 successful native build or tested physical-device release.
 
+
+### Customer identity and billing lifecycle
+
+The billing source includes email-verified self-service account registration,
+one-use phone enrollment, high-entropy offline recovery codes, and recovery
+that revokes old device keys before registering a replacement. The separate
+recovery code must be saved outside the phone. Real SMTP delivery and a full
+Paddle sandbox acceptance remain required. See
+[the billing service runbook](services/billing/README.md).
 
 ### Operator release and recovery
 

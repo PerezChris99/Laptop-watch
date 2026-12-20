@@ -152,10 +152,18 @@ def native_contract() -> None:
         "mobile/src/App.jsx": (
             "await purgePrivateEvidence()", "await clearCachedAlerts(", "reconcilePushOnForeground",
             "closeCommercialAccount", "Permanently close commercial account",
+            "registerCustomerAccount", "verifyCustomerEmail", "requestAccountRecovery",
+            "recoverCommercialAccount", "Recover account on this paired phone",
             "state !== 'active' && selectedMedia",
         ),
         "mobile/android/app/build.gradle": (
             "laptopwatchFcmEnabled", "google-services.json", "src/fcm/java",
+            "laptopwatchCommercialBuild", "verifyLaptopWatchCommercialIssuer",
+            "license_trust.py", "trust.js",
+        ),
+        "mobile/ios/LaptopWatchMobile.xcodeproj/project.pbxproj": (
+            "Verify commercial issuer pins when requested",
+            "LW_COMMERCIAL_BUILD", "provision_license_issuer.py",
         ),
         "mobile/android/app/src/fcm/java/com/kc/laptopwatch/LaptopWatchFcmService.kt": (
             "token_sync_pending", "onNewToken",
@@ -222,8 +230,12 @@ def native_contract() -> None:
         "**/google-services.json", "**/GoogleService-Info.plist",
     ))
     # CI is now part of the source contract; verify all platform suites are present.
-    for workflow in ("ci-python.yml", "ci-mobile.yml", "ci-desktop.yml", "ci-rust.yml"):
+    for workflow in ("ci-python.yml", "ci-mobile.yml", "ci-desktop.yml", "ci-rust.yml",
+                     "ci-desktop-installers.yml", "ci-dependency-audit.yml"):
         require_file(f".github/workflows/{workflow}", ("pull_request:", "workflow_dispatch:"))
+        workflow_text = require_file(f".github/workflows/{workflow}")
+        if workflow_text and workflow != "ci-dependency-audit.yml" and 'branches: ["main", "perez"]' not in workflow_text:
+            ERRORS.append(f"CI must run on main and perez only: {workflow}")
     # Owner explicitly approved proprietary licensing of original source.
     require_file("LICENSE", ("Proprietary Software License Notice", "Third-party components"))
 
@@ -308,11 +320,60 @@ def design_and_python() -> None:
         "verify_paddle", "verify_ticket", "verify_license",
         "subscription.", "claim_nonce", "Paddle-Signature",
         "LW-CHECKOUT-1", "/v1/billing/checkout-ticket",
+        "/v1/accounts/register", "/v1/accounts/verify-email",
+        "/v1/accounts/recover", "/v1/accounts/complete-recovery",
+    ))
+    require_file("services/billing/laptopwatch_billing/customer_identity.py", (
+        "CustomerIdentityStore", "recovery_code_hash", "LW-RECOVER-1",
+        "attempts<5", "DELETE FROM devices",
+    ))
+    require_file("services/billing/laptopwatch_billing/email_delivery.py", (
+        "SMTP_SSL", "starttls", "create_default_context",
+    ))
+    require_file("services/billing/tests/test_customer_identity.py", (
+        "test_verified_email_creates_one_time_invite_and_offline_recovery_code",
+        "test_recovery_requires_email_token_recovery_code_and_new_device_signature",
+        "test_recovery_bad_code_counts_toward_five_attempt_limit",
+    ))
+    require_file("services/billing/laptopwatch_billing/email_delivery.py", (
+        "SMTP_SSL", "starttls", "create_default_context",
+    ))
+    require_file("services/billing/tests/test_email_delivery.py", (
+        "test_starttls_is_mandatory_for_submission_ports",
+        "test_implicit_tls_is_used_for_port_465",
+        "test_incomplete_or_unsafe_smtp_configuration_is_rejected",
     ))
     require_file("services/billing/tests/test_billing.py", (
         "test_webhook_verifier_tampering_and_replay", "test_device_caps_fail_closed",
         "test_subscription_renewal_requires_payment_for_that_period",
         "test_checkout_ticket_requires_live_validation_and_single_subscription_binding",
+    ))
+    require_file("services/location-relay/laptopwatch_relay/push.py", (
+        "retention_days", "purge_expired",
+    ))
+    require_file("services/location-relay/laptopwatch_relay/cli.py", (
+        "LW_RELAY_INCIDENT_RETENTION_DAYS", "LW_RELAY_LOCATION_RETENTION_DAYS",
+        "retention_days=retention_days", "retention_days=location_retention_days",
+    ))
+    require_file("services/location-relay/laptopwatch_relay/app.py", (
+        "def purge_expired", "Location retention must be between 1 and 365 days",
+    ))
+    require_file("services/location-relay/tests/test_relay.py", (
+        "test_location_retention_purges_expired_encrypted_history",
+        "test_location_retention_rejects_unsafe_configuration",
+    ))
+    require_file("services/location-relay/tests/test_incident_push.py", (
+        "test_incident_retention_is_configurable_and_purges_delivery_rows",
+        "test_incident_retention_rejects_unsafe_configuration",
+    ))
+    require_file("ops/performance_evidence.py", (
+        "MIN_SAMPLES = 100", "SOAK_MS", "evaluate_document",
+        "release_performance_decision", "physical_device",
+    ))
+    require_file("ops/tests/test_performance_evidence.py", (
+        "test_complete_physical_measurement_evidence_passes_only_when_every_gate_passes",
+        "test_insufficient_sample_count_cannot_pass",
+        "test_non_finite_samples_are_rejected",
     ))
     require_file("desktop/src-python/laptopwatch/licensing.py", (
         "verify_license", "LicenseGate", "TRUSTED_ISSUER_PUBLIC_KEY_B64URL",

@@ -10,7 +10,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from laptopwatch.security import PairingRegistry, SignedRequestVerifier, sign_request, b64url
-from laptopwatch_relay.app import create_relay, RelayStore
+from laptopwatch_relay.app import create_relay, RelayStore, VerifiedFix
+from hashlib import sha256
 
 
 @pytest.fixture
@@ -157,3 +158,29 @@ def test_rejects_preexisting_plaintext_schema(tmp_path):
     conn.close()
     with pytest.raises(RuntimeError,match="plaintext"):
         RelayStore(db)
+
+
+
+def test_location_retention_purges_expired_encrypted_history(tmp_path):
+    db = tmp_path / "location-retention.sqlite"
+    store = RelayStore(db, retention_days=2)
+    data = fix(event_id=71)
+    verified = VerifiedFix.model_validate_json(data)
+    assert store.accept(str(uuid.uuid4()), verified, sha256(data).hexdigest()) is True
+    assert store.latest() is not None
+
+    now = int(time.time() * 1000)
+    store.db.execute(
+        "UPDATE location_reports SET received_at_ms=?",
+        (now - 3 * 86_400_000,),
+    )
+    assert store.purge_expired(now_ms=now) == 1
+    assert store.latest() is None
+    assert store.db.execute("SELECT COUNT(*) FROM location_reports").fetchone()[0] == 0
+    store.close()
+
+
+@pytest.mark.parametrize("value", [0, -1, 366, True, 2.5, "30"])
+def test_location_retention_rejects_unsafe_configuration(tmp_path, value):
+    with pytest.raises(ValueError, match="between 1 and 365"):
+        RelayStore(tmp_path / f"invalid-location-retention-{value}.sqlite", retention_days=value)

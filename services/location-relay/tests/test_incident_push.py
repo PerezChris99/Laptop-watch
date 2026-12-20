@@ -15,7 +15,7 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from laptopwatch.security import PairingRegistry, b64url, sign_request
 from laptopwatch_relay.app import RelayStore, create_relay
-from laptopwatch_relay.push import IncidentRelayStore
+from laptopwatch_relay.push import IncidentRelayStore, IncidentReport
 
 
 @pytest.fixture
@@ -125,3 +125,44 @@ def test_invalid_push_token_is_rejected_without_storage(client_stack):
         result,_=sign(client,phone,"POST","/api/push/register",{"token":token})
         assert result.status_code==400
     assert storage.db.execute("SELECT COUNT(*) FROM push_targets").fetchone()[0]==0
+
+
+def test_incident_retention_is_configurable_and_purges_delivery_rows(tmp_path):
+    storage = __import__("laptopwatch_relay.app", fromlist=["RelayStore"]).RelayStore(
+        tmp_path / "retention.sqlite"
+    )
+    store = IncidentRelayStore(storage, retention_days=2)
+    desktop = str(uuid.uuid4())
+    phone = str(uuid.uuid4())
+    store.register_phone(phone, "B" * 96)
+    item = IncidentReport(
+        event_id=44,
+        observed_at_ms=int(time.time() * 1000),
+        confidence=0.93,
+    )
+    assert store.report(desktop, item, "b" * 64) is True
+    assert storage.db.execute("SELECT COUNT(*) FROM incident_reports").fetchone()[0] == 1
+    assert storage.db.execute("SELECT COUNT(*) FROM push_delivery").fetchone()[0] == 1
+
+    now = int(time.time() * 1000)
+    expired_at = now - 3 * 86_400_000
+    storage.db.execute(
+        "UPDATE incident_reports SET received_at_ms=? WHERE desktop_id=? AND event_id=?",
+        (expired_at, desktop, item.event_id),
+    )
+    assert store.purge_expired(now_ms=now) == 1
+    assert storage.db.execute("SELECT COUNT(*) FROM incident_reports").fetchone()[0] == 0
+    assert storage.db.execute("SELECT COUNT(*) FROM push_delivery").fetchone()[0] == 0
+    storage.close()
+
+
+@pytest.mark.parametrize("value", [0, -1, 366, True, 2.5, "30"])
+def test_incident_retention_rejects_unsafe_configuration(tmp_path, value):
+    from laptopwatch_relay.app import RelayStore
+
+    storage = RelayStore(tmp_path / f"invalid-retention-{value}.sqlite")
+    try:
+        with pytest.raises(ValueError, match="between 1 and 365"):
+            IncidentRelayStore(storage, retention_days=value)
+    finally:
+        storage.close()

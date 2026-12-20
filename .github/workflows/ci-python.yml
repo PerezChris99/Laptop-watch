@@ -3,7 +3,7 @@ name: Python security and service tests
 on:
   pull_request:
   push:
-    branches: ["main", "work/**", "fix/**"]
+    branches: ["main", "perez"]
   workflow_dispatch:
 
 permissions:

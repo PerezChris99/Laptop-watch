@@ -65,6 +65,19 @@ The computer must run with a real sensor to produce any fix, and Python
 cannot run during system sleep or power loss.
 
 
+## Location history retention
+
+Encrypted last-seen GPS reports are purged by receipt time using
+`LW_RELAY_LOCATION_RETENTION_DAYS` (1–365 days; default 30). Incident
+metadata and push-delivery receipts have their own
+`LW_RELAY_INCIDENT_RETENTION_DAYS` setting. Both policies run during
+ingestion and on the hourly relay maintenance loop. Owners must choose values
+that match their privacy commitments, legal obligations and actual user
+expectations. The relay's `/api/location/clear` and
+`/api/incidents/clear` actions remain immediate explicit deletion controls.
+Backup snapshots may retain older encrypted data until the configured backup
+rotation expires; retention does not itself erase off-host backups.
+
 ## Signed incident reporting and optional background FCM hints
 
 The owner desktop's optional verified-person monitor writes a private local
@@ -82,7 +95,10 @@ New role-restricted, signed endpoints:
 The relay encrypts incident metadata and each phone FCM token with AES-GCM
 using a separate per-deployment private key file. Its push delivery scheduler
 persists pending events and retries failed provider submissions with exponential
-backoff. Only event ID, desktop UUID and generic event kind are sent in an FCM
+backoff. Incident reports and their delivery receipts are retained for a
+configurable 1–365 days (default 30) using
+`LW_RELAY_INCIDENT_RETENTION_DAYS`. Cleanup runs at ingestion and hourly;
+the value must be reviewed against each owner's legal and operational needs. Only event ID, desktop UUID and generic event kind are sent in an FCM
 message. No images, raw recordings, location coordinates or private Ed25519
 keys are forwarded to Firebase.
 

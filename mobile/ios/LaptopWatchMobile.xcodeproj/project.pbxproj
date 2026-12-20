@@ -108,6 +108,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "LaptopWatchMobile" */;
 			buildPhases = (
+				A1B2C3D4E5F60718293A4B5C /* Verify commercial issuer pins when requested */,
 				C38B50BA6285516D6DCD4F65 /* [CP] Check Pods Manifest.lock */,
 				13B07F871A680F5B00A75B9A /* Sources */,
 				13B07F8C1A680F5B00A75B9A /* Frameworks */,
@@ -170,6 +171,25 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		A1B2C3D4E5F60718293A4B5C /* Verify commercial issuer pins when requested */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/../../ops/provision_license_issuer.py",
+				"$(SRCROOT)/../../desktop/src-python/laptopwatch/license_trust.py",
+				"$(SRCROOT)/../src/licensing/trust.js",
+			);
+			name = "Verify commercial issuer pins when requested";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -e\nif [ \"$LW_COMMERCIAL_BUILD\" = \"1\" ]; then\n  command -v python3 >/dev/null 2>&1 || { echo \"error: python3 is required to verify the commercial issuer pin\" >&2; exit 1; }\n  python3 \"$SRCROOT/../../ops/provision_license_issuer.py\" --verify-only\nfi\n";
+			showEnvVarsInLog = 0;
+		};
+
 		00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;

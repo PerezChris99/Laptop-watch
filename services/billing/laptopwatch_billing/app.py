@@ -29,6 +29,9 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,
 from cryptography.hazmat.primitives import serialization
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
+
+from .customer_identity import CustomerIdentityStore, normalize_email
+from .email_delivery import smtp_sender_from_env
 from pydantic import BaseModel, ConfigDict, Field
 
 from .cancellation import cancel_subscription_immediately
@@ -343,6 +346,16 @@ class Store:
                        '(SELECT id FROM devices WHERE account_id=?)', (account_id,))
             db.execute('DELETE FROM devices WHERE account_id=?', (account_id,))
             db.execute('DELETE FROM enrollment_invites WHERE account_id=?', (account_id,))
+            # Erase customer identity and live email challenges on closure. Billing
+            # tombstones remain solely for cancellation, disputes and statutory records.
+            identity_table = db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='customer_identities'"
+            ).fetchone()
+            if identity_table:
+                db.execute("""DELETE FROM account_email_challenges
+                    WHERE account_id=? OR email=(SELECT email FROM customer_identities WHERE account_id=?)""",
+                    (account_id, account_id))
+                db.execute("DELETE FROM customer_identities WHERE account_id=?", (account_id,))
             # Closure tombstone revokes access immediately even if Paddle is offline.
             # Persist every outstanding recurring charge cancellation for retry.
             db.execute("""INSERT OR IGNORE INTO cancellation_jobs(subscription_id,account_id)
@@ -671,6 +684,28 @@ class CheckoutInput(LeaseInput):
     price_id: str
 
 
+class EmailInput(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    email: str
+
+
+class EmailTokenInput(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    token: str
+
+
+class AccountRecoveryInput(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    account_id: str
+    device_id: str
+    public_key: str
+    email_token: str
+    recovery_code: str
+    timestamp: int
+    nonce: str
+    signature: str
+
+
 def paddle_portal_url(api_key: str, customer_id: str, subscription_id: str,
                       *, sandbox: bool = False) -> str:
     if not api_key:
@@ -697,7 +732,7 @@ def create_app(*, db_path: str, webhook_secret: str, checkout_secret: str,
                operator_secret: str, signing_key: Ed25519PrivateKey,
                prices: dict[str, tuple[str, int]], clock=None, portal_provider=None,
                paddle_client_token: str | None = None, sandbox: bool = False,
-               cancellation_provider=None) -> FastAPI:
+               cancellation_provider=None, email_sender=None) -> FastAPI:
     if not prices or len(set(prices)) != len(prices) or any(not k.startswith('pri_') or
        plan not in {'pro', 'business'} or seats < 1 or seats > 100 for k,(plan,seats) in prices.items()):
         raise ValueError('merchant price IDs and enforced device quotas are required')
@@ -705,7 +740,8 @@ def create_app(*, db_path: str, webhook_secret: str, checkout_secret: str,
         raise ValueError('all service signing/auth secrets must be provisioned')
     now = clock or (lambda: int(time.time()))
     store = Store(db_path)
-    app = FastAPI(title='LaptopWatch Billing (operator-provisioned)', docs_url=None, redoc_url=None, openapi_url=None)
+    identity_store = CustomerIdentityStore(store)
+    app = FastAPI(title='LaptopWatch Billing', docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.middleware("http")
     async def private_response_headers(request: Request, call_next):
@@ -852,6 +888,75 @@ def create_app(*, db_path: str, webhook_secret: str, checkout_secret: str,
             return {'invite_code': code, 'expires_in_seconds': 900}
         except ValueError:
             raise HTTPException(404, 'Account unavailable')
+
+    @app.post('/v1/accounts/register')
+    async def register_customer(data: EmailInput):
+        """Begin verified-email registration without revealing account existence."""
+        try:
+            email = normalize_email(data.email)
+        except ValueError:
+            raise HTTPException(400, 'A valid email address is required')
+        if email_sender is None:
+            raise HTTPException(503, 'Customer email delivery is not configured')
+        token = identity_store.begin_challenge(email, 'verify_email', now())
+        if token is not None:
+            try:
+                await asyncio.to_thread(
+                    email_sender, email, 'Verify your LaptopWatch account',
+                    'Use this one-time verification token in the LaptopWatch app. '
+                    'It expires in 15 minutes and can be used once.\n\n' + token +
+                    '\n\nIf you did not request this, ignore this message.')
+            except Exception as exc:
+                identity_store.discard_challenge(token)
+                raise HTTPException(503, 'Verification email could not be delivered') from exc
+        return {'accepted': True, 'message': 'If registration is available, a verification email has been sent.'}
+
+    @app.post('/v1/accounts/verify-email')
+    async def verify_customer_email(data: EmailTokenInput):
+        try:
+            return identity_store.verify_email(data.token, now())
+        except Exception as exc:
+            raise HTTPException(403, 'Email verification token invalid or expired') from exc
+
+    @app.post('/v1/accounts/recover')
+    async def begin_customer_recovery(data: EmailInput):
+        try:
+            email = normalize_email(data.email)
+        except ValueError:
+            raise HTTPException(400, 'A valid email address is required')
+        if email_sender is None:
+            raise HTTPException(503, 'Customer email delivery is not configured')
+        token = identity_store.begin_challenge(email, 'recover_account', now())
+        if token is not None:
+            try:
+                account_reference = identity_store.challenge_account_id(token, now())
+                if account_reference is None:
+                    identity_store.discard_challenge(token)
+                    return {'accepted': True, 'message': 'If a verified account matches, a recovery email has been sent.'}
+                await asyncio.to_thread(
+                    email_sender, email, 'LaptopWatch account recovery',
+                    'Account ID: ' + account_reference + '\n\n'
+                    'Use this one-time recovery email token together with your offline '
+                    'recovery code and a newly paired phone. It expires in 15 minutes.\n\n' + token +
+                    '\n\nIf you did not request recovery, ignore this message. '
+                    'Your currently enrolled devices remain active unless recovery completes.')
+            except Exception as exc:
+                identity_store.discard_challenge(token)
+                raise HTTPException(503, 'Recovery email could not be delivered') from exc
+        return {'accepted': True, 'message': 'If a verified account matches, a recovery email has been sent.'}
+
+    @app.post('/v1/accounts/complete-recovery')
+    async def complete_customer_recovery(data: AccountRecoveryInput):
+        try:
+            replacement_code = identity_store.complete_recovery(
+                account_id=data.account_id, device_id=data.device_id,
+                public_key=dec(data.public_key, 32), email_token=data.email_token,
+                recovery_code=data.recovery_code, timestamp=data.timestamp,
+                nonce=data.nonce, signature=dec(data.signature, 64), now=now())
+            return {'recovered': True, 'recovery_code': replacement_code,
+                    'revoked_previous_devices': True}
+        except Exception as exc:
+            raise HTTPException(403, 'Account recovery rejected') from exc
 
     @app.post('/v1/accounts/enroll')
     async def enroll_device(data: EnrollInput):
@@ -1055,7 +1160,8 @@ def from_env():
         cancellation_provider=(lambda subscription: cancel_subscription_immediately(
             need('LW_PADDLE_API_KEY'), subscription,
             sandbox=os.environ.get('LW_PADDLE_SANDBOX', 'false').lower() == 'true'))
-            if os.environ.get('LW_PADDLE_API_KEY') else None)
+            if os.environ.get('LW_PADDLE_API_KEY') else None,
+        email_sender=smtp_sender_from_env())
 
 
 def main():
