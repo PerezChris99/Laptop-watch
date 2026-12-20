@@ -3,7 +3,7 @@ name: Desktop UI and source checks
 on:
   pull_request:
   push:
-    branches: ["main", "work/**", "fix/**"]
+    branches: ["main", "perez"]
   workflow_dispatch:
 
 permissions:
