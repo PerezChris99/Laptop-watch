@@ -18,7 +18,7 @@ The product assists with deterrence and documentation. It does not guarantee pre
 
 ## 4. Subscription and payments
 
-Proposed plans, permitted devices, trial terms, tax, renewal, cancellation and refund rules appear at checkout and must be reconciled with the contracted Merchant of Record, Google Play and Microsoft Store rules. No cancellation or refund right granted by applicable law may be waived. **Do not publish until actual billing system exists.**
+Source code now includes Paddle checkout authorization, webhook-driven entitlements, customer portal requests, cancellation retry and refund/dispute holds. Live sandbox/merchant acceptance, actual tax/plan configuration, renewal, failed-payment, cancellation, refund, dispute and reconciliation behaviour have not been validated. Native Google Play and Apple App Store purchases are not implemented. Plan descriptions, prices, automatic renewal, cancellation and refund rules must match the actual merchant contract and applicable store policies. No statutory consumer right may be waived. **Do not publish or sell until real provider acceptance and jurisdiction-specific legal review are complete.**
 
 ## 5. Updates
 
@@ -26,7 +26,7 @@ Licensor may provide security and compatibility updates through a verified signe
 
 ## 6. User data
 
-Video, audio and security evidence remain the user's responsibility and are governed by the published Privacy Policy. The product must provide actual controls promised there before this agreement becomes effective.
+Video, audio and security evidence remain the user's responsibility and are governed by the published Privacy Policy. The product source includes local evidence export/deletion, account closure and configurable relay retention. Their installed-build behaviour, downstream processor/backup deletion and full data-subject request handling still require acceptance. The product must provide actual controls promised in the final Privacy Policy before this agreement becomes effective.
 
 ## 7. Restrictions
 
