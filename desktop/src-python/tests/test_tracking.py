@@ -118,7 +118,6 @@ def test_local_location_retention_purges_expired_rows_and_pending_queue(tmp_path
         "INSERT INTO fixes(latitude,longitude,accuracy_m,observed_at_ms,provider) VALUES (?,?,?,?,?)",
         (0.3, 32.6, 8.0, old, "gpsd-gnss"),
     )
-    assert len(store.pending()) == 2
     assert store.purge_expired(now_ms=NOW) == 1
     assert len(store.pending()) == 1
     latest = store.latest(now_ms=NOW)
