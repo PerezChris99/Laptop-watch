@@ -34,7 +34,6 @@ jobs:
       - run: npm run test:ui
       - run: npm run lint
       - run: npm run check:js
-      - run: npx prettier --write "src/**/*.{js,jsx}"
       - run: npm run format:check
       - run: npm run check:tokens
       - name: Validate JS syntax and native source contracts
