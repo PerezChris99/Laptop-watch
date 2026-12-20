@@ -66,8 +66,8 @@ def test_verified_email_creates_one_time_invite_and_offline_recovery_code(tmp_pa
         timestamp, nonce = NOW, enc(secrets.token_bytes(16))
         pub = enc(public(key))
         digest = hashlib.sha256(invite.encode("ascii")).hexdigest()
-        message = (f"LW-ENROLL-1\n{account}\\n{device}\\n{pub}\\n"
-                   f"{timestamp}\\n{nonce}\\n{digest}\\n").encode()
+        message = (f"LW-ENROLL-1\n{account}\n{device}\n{pub}\n"
+                   f"{timestamp}\n{nonce}\n{digest}\n").encode()
         enrollment = client.post("/v1/accounts/enroll", json={
             "account_id": account, "device_id": device, "public_key": pub,
             "invite_code": invite, "timestamp": timestamp, "nonce": nonce,
