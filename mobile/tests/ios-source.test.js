@@ -7,8 +7,8 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 test('iPhone owner interface separates iOS alerts from Android-only services', () => {
   const app = read('../src/App.jsx');
-  assert.match(app, /Platform\\.OS === 'android'[\\s\\S]{0,160}<SecondaryButton/);
-  assert.match(app, /backgroundOptIn[\\s\\S]{0,160}Turn off background paired connection/);
+  assert.match(app, /Platform\.OS === 'android'[\s\S]{0,160}<SecondaryButton/);
+  assert.match(app, /backgroundOptIn[\s\S]{0,160}Turn off background paired connection/);
   assert.match(app, /Platform\.OS === 'ios' && <>/);
   assert.match(app, /iosIncidentSounds/);
   assert.match(app, /incidentBaselineReady\.current/);
