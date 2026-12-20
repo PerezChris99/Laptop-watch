@@ -51,8 +51,11 @@ class IncidentCursor(BaseModel):
 
 class IncidentRelayStore:
     """Idempotent reporter receipts and bounded push queue under one-owner DB."""
-    def __init__(self, storage: Any):
+    def __init__(self, storage: Any, retention_days: int = 30):
+        if isinstance(retention_days, bool) or not isinstance(retention_days, int) or not 1 <= retention_days <= 365:
+            raise ValueError("Incident retention must be between 1 and 365 days")
         self.storage=storage
+        self.retention_days=retention_days
         with storage.lock:
             storage.db.execute(
                 "CREATE TABLE IF NOT EXISTS push_targets("
@@ -134,15 +137,27 @@ class IncidentRelayStore:
                 self.storage.db.execute(
                     "INSERT OR IGNORE INTO push_delivery(desktop_id,event_id,phone_id) VALUES (?,?,?)",
                     (desktop_id,event.event_id,phone_id))
-            # Minimize data residency; a user can still export earlier records locally.
-            retention=now-30*86_400_000
+            self.purge_expired(now_ms=now)
+            return True
+
+    def purge_expired(self, now_ms: int | None = None) -> int:
+        """Delete expired incident metadata and its delivery receipts.
+
+        Retention is deployment-configured, bounded to one year, and applied
+        to receipt time so late/offline reports do not extend their residency.
+        """
+        now = int(time.time() * 1000) if now_ms is None else now_ms
+        if isinstance(now, bool) or not isinstance(now, int) or now < 0:
+            raise ValueError("Invalid retention clock")
+        cutoff = now - self.retention_days * 86_400_000
+        with self.storage.lock:
             self.storage.db.execute(
                 "DELETE FROM push_delivery WHERE (desktop_id,event_id) IN "
                 "(SELECT desktop_id,event_id FROM incident_reports WHERE received_at_ms < ?)",
-                (retention,))
-            self.storage.db.execute(
-                "DELETE FROM incident_reports WHERE received_at_ms < ?",(retention,))
-            return True
+                (cutoff,))
+            cursor = self.storage.db.execute(
+                "DELETE FROM incident_reports WHERE received_at_ms < ?", (cutoff,))
+            return cursor.rowcount
 
     def query(self, after_id: int, limit: int) -> list[dict]:
         if after_id<0 or not 1<=limit<=100:
