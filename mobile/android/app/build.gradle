@@ -82,8 +82,8 @@ if (laptopwatchCommercialBuild) {
     // desktop/mobile trust anchor. The public key is provisioned out-of-band.
     tasks.register("verifyLaptopWatchCommercialIssuer") {
         doLast {
-            def desktopTrust = file("../../desktop/src-python/laptopwatch/license_trust.py")
-            def mobileTrust = file("../src/licensing/trust.js")
+            def desktopTrust = rootProject.file("../../desktop/src-python/laptopwatch/license_trust.py")
+            def mobileTrust = rootProject.file("../src/licensing/trust.js")
             if (!desktopTrust.isFile() || !mobileTrust.isFile()) {
                 throw new GradleException("Commercial issuer trust files are missing")
             }
