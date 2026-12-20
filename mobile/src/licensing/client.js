@@ -179,7 +179,7 @@ export async function recoverCommercialAccount(
   const nonce = b64url(secureRandom16());
   const pub = b64url(publicKey(paired.privateSeed));
   const transcript =
-    'LW-RECOVER-1\\n' +
+    'LW-RECOVER-1\n' +
     accountId +
     '\\n' +
     paired.deviceId +
