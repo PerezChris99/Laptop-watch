@@ -61,8 +61,11 @@ class RelayStore:
     protect against a compromised running server or stolen keyfile. Full-disk
     encryption, role isolation and owner-controlled key backup remain required.
     """
-    def __init__(self, db: str | Path):
+    def __init__(self, db: str | Path, retention_days: int = 30):
         from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        if isinstance(retention_days, bool) or not isinstance(retention_days, int) or not 1 <= retention_days <= 365:
+            raise ValueError("Location retention must be between 1 and 365 days")
+        self.retention_days = retention_days
         self.path=str(db)
         db_path=Path(self.path)
         db_path.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
@@ -138,7 +141,19 @@ class RelayStore:
             self.db.execute(
                 "INSERT INTO location_reports VALUES (?,?,?,?,?,?)",
                 (desktop_id,fix.event_id,sealed,fix.observed_at_ms,now,digest))
+            self.purge_expired(now_ms=now)
             return True
+
+    def purge_expired(self, now_ms: int | None = None) -> int:
+        """Purge encrypted GPS history using the configurable receipt-time policy."""
+        now = int(time.time() * 1000) if now_ms is None else now_ms
+        if isinstance(now, bool) or not isinstance(now, int) or now < 0:
+            raise ValueError("Invalid location retention clock")
+        cutoff = now - self.retention_days * 86_400_000
+        with self.lock:
+            cursor = self.db.execute(
+                "DELETE FROM location_reports WHERE received_at_ms < ?", (cutoff,))
+            return cursor.rowcount
 
     def latest(self) -> dict | None:
         with self.lock:
@@ -186,6 +201,7 @@ def create_relay(registry: PairingRegistry, storage: RelayStore,
             try:
                 if time.monotonic() - last_purge >= 3600:
                     await asyncio.to_thread(incidents.purge_expired)
+                    await asyncio.to_thread(storage.purge_expired)
                     last_purge = time.monotonic()
                 if push_provider is not None:
                     for item in await asyncio.to_thread(incidents.pending_push):
