@@ -154,8 +154,11 @@ class CustomerIdentityStore:
             db.execute("""INSERT INTO enrollment_invites(token_hash,account_id,expires_at)
                 VALUES (?,?,?)""",
                 (_token_hash(invite_code), account_id, now + 900))
-            db.execute("UPDATE account_email_challenges SET consumed_at=? WHERE token_hash=?",
-                       (now, digest))
+            # Any parallel registration links for this address are invalidated
+            # by the first successful activation.
+            db.execute("""UPDATE account_email_challenges SET consumed_at=?
+                WHERE email=? AND purpose='verify_email' AND consumed_at IS NULL""",
+                (now, challenge["email"]))
         return {"account_id": account_id, "invite_code": invite_code,
                 "recovery_code": recovery_code, "invite_expires_in_seconds": 900}
 
