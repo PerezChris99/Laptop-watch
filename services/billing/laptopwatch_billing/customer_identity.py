@@ -163,12 +163,15 @@ class CustomerIdentityStore:
         dec(nonce, 16)
         if not isinstance(public_key, bytes) or len(public_key) != 32:
             raise ValueError("invalid recovery public key")
+        if not isinstance(signature, bytes) or len(signature) != 64:
+            raise ValueError("invalid recovery signature")
         Ed25519PublicKey.from_public_bytes(public_key)
         recovery_message = (
-            f"LW-RECOVER-1\n{account_id}\n{device_id}\n{enc(public_key)}\n"
-            f"{timestamp}\n{nonce}\n{token_digest}\n{recovery_digest}\n"
+            f"LW-RECOVER-1\\n{account_id}\\n{device_id}\\n{enc(public_key)}\\n"
+            f"{timestamp}\\n{nonce}\\n{token_digest}\\n{recovery_digest}\\n"
         ).encode("ascii")
         replacement_code = self._new_token()
+        rejected = False
         with self.store.tx() as db:
             challenge = db.execute("""SELECT * FROM account_email_challenges
                 WHERE token_hash=? AND account_id=? AND purpose='recover_account'
@@ -179,27 +182,31 @@ class CustomerIdentityStore:
             closed = db.execute("SELECT 1 FROM closed_accounts WHERE account_id=?",
                                 (account_id,)).fetchone()
             if challenge is None or identity is None or closed:
-                raise ValueError("account recovery unavailable")
-            if not hmac.compare_digest(identity["recovery_code_hash"], recovery_digest):
+                rejected = True
+            elif not hmac.compare_digest(identity["recovery_code_hash"], recovery_digest):
                 db.execute("UPDATE account_email_challenges SET attempts=attempts+1 WHERE token_hash=?",
                            (token_digest,))
-                raise ValueError("recovery proof rejected")
-            try:
-                Ed25519PublicKey.from_public_bytes(public_key).verify(signature, recovery_message)
-            except Exception:
-                db.execute("UPDATE account_email_challenges SET attempts=attempts+1 WHERE token_hash=?",
-                           (token_digest,))
-                raise ValueError("recovery proof rejected")
-            # Recovery is an explicit identity reset: revoke every old phone key,
-            # replay nonce and outstanding invitation before registering the new key.
-            db.execute("DELETE FROM lease_nonces WHERE device_id IN "
-                       "(SELECT id FROM devices WHERE account_id=?)", (account_id,))
-            db.execute("DELETE FROM devices WHERE account_id=?", (account_id,))
-            db.execute("DELETE FROM enrollment_invites WHERE account_id=?", (account_id,))
-            db.execute("INSERT INTO devices(id,account_id,public_key) VALUES (?,?,?)",
-                       (device_id, account_id, public_key))
-            db.execute("UPDATE customer_identities SET recovery_code_hash=? WHERE account_id=?",
-                       (_token_hash(replacement_code), account_id))
-            db.execute("UPDATE account_email_challenges SET consumed_at=? WHERE token_hash=?",
-                       (now, token_digest))
+                rejected = True
+            else:
+                try:
+                    Ed25519PublicKey.from_public_bytes(public_key).verify(signature, recovery_message)
+                except Exception:
+                    db.execute("UPDATE account_email_challenges SET attempts=attempts+1 WHERE token_hash=?",
+                               (token_digest,))
+                    rejected = True
+            if not rejected:
+                # Recovery is an explicit identity reset: revoke every old phone key,
+                # replay nonce and outstanding invitation before registering the new key.
+                db.execute("DELETE FROM lease_nonces WHERE device_id IN "
+                           "(SELECT id FROM devices WHERE account_id=?)", (account_id,))
+                db.execute("DELETE FROM devices WHERE account_id=?", (account_id,))
+                db.execute("DELETE FROM enrollment_invites WHERE account_id=?", (account_id,))
+                db.execute("INSERT INTO devices(id,account_id,public_key) VALUES (?,?,?)",
+                           (device_id, account_id, public_key))
+                db.execute("UPDATE customer_identities SET recovery_code_hash=? WHERE account_id=?",
+                           (_token_hash(replacement_code), account_id))
+                db.execute("UPDATE account_email_challenges SET consumed_at=? WHERE token_hash=?",
+                           (now, token_digest))
+        if rejected:
+            raise ValueError("account recovery rejected")
         return replacement_code
