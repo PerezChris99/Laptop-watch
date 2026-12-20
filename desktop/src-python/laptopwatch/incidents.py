@@ -42,8 +42,18 @@ class IncidentStore:
             "state TEXT NOT NULL DEFAULT 'unread')")
         self._db.execute("CREATE INDEX IF NOT EXISTS idx_incident_time ON incidents(observed_at_ms DESC)")
         self.retention_days, self.max_rows = retention_days, max_rows
+        self.purge_expired()
         if os.name == "posix":
             os.chmod(self.path, 0o600)
+
+    def purge_expired(self, *, now_ms: int | None = None) -> int:
+        now = time.time_ns() // 1_000_000 if now_ms is None else now_ms
+        if isinstance(now, bool) or not isinstance(now, int) or now < 0:
+            raise ValueError("Invalid incident retention clock")
+        cutoff = now - self.retention_days * 86_400_000
+        with self._lock:
+            cursor = self._db.execute("DELETE FROM incidents WHERE observed_at_ms < ?", (cutoff,))
+            return cursor.rowcount
 
     def add(self, confidence: float, evidence_id: str | None, *, now_ms: int | None = None) -> int:
         if not math.isfinite(confidence) or not 0.0 <= confidence <= 1.0:
@@ -52,12 +62,11 @@ class IncidentStore:
             any(c not in "0123456789abcdef" for c in evidence_id)):
             raise ValueError("Invalid evidence ID")
         now_ms = now_ms if now_ms is not None else time.time_ns() // 1_000_000
+        self.purge_expired(now_ms=now_ms)
         with self._lock:
             cursor=self._db.execute(
                 "INSERT INTO incidents(observed_at_ms,kind,confidence,evidence_id) VALUES (?,?,?,?)",
                 (now_ms, "person_verified", confidence, evidence_id))
-            self._db.execute("DELETE FROM incidents WHERE observed_at_ms < ?",
-                             (now_ms - self.retention_days * 86_400_000,))
             self._db.execute("DELETE FROM incidents WHERE id NOT IN "
                              "(SELECT id FROM incidents ORDER BY id DESC LIMIT ?)",
                              (self.max_rows,))
@@ -74,6 +83,7 @@ class IncidentStore:
         if not 0 <= after_id <= 9_223_372_036_854_775_807:
             raise ValueError("Invalid cursor")
         limit=min(max(limit, 1), 100)
+        self.purge_expired()
         with self._lock:
             rows=self._db.execute(
                 "SELECT id,observed_at_ms,kind,confidence,evidence_id,video_id,state "
