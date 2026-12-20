@@ -3,6 +3,8 @@
 The LastSeenStore tests exercise actual stored gpsd fixes. The gateway
 authentication route test is part of test_gateway.py where the fixture exists.
 """
+import time
+
 from laptopwatch.tracking import LastSeenStore, LocationFix
 
 
@@ -10,7 +12,7 @@ def test_historical_gnss_is_bounded_and_never_live(tmp_path):
     store = LastSeenStore(tmp_path / 'gps-history.db')
     try:
         assert store.recent() == []
-        now = 1_700_000_100_000
+        now = time.time_ns() // 1_000_000
         for index in range(110):
             fix = LocationFix(latitude=0.2 + index / 10_000,
                               longitude=32.4 + index / 10_000,
