@@ -106,6 +106,7 @@ On a macOS Xcode host:
 ```bash
 cd mobile
 npm ci
+npm run preios
 cd ios
 pod install --repo-update
 xcodebuild -list -project LaptopWatchMobile.xcodeproj

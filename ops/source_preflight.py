@@ -99,6 +99,7 @@ def native_contract() -> None:
             "LaptopWatchPinnedPackage()", "LaptopWatchForegroundPackage()",
             "LaptopWatchEvidencePackage()", "LaptopWatchEvidenceManagementPackage()",
             "LaptopWatchRelayPackage()", "LaptopWatchDiscoveryPackage()",
+            "BuildConfig.LAPTOPWATCH_FCM_ENABLED", "LaptopWatchPushPackage",
         ),
         "mobile/android/app/src/main/AndroidManifest.xml": (
             "LaptopWatchForegroundService", "LaptopWatchFcmService",
@@ -110,13 +111,20 @@ def native_contract() -> None:
         ),
         "mobile/android/app/src/main/java/com/kc/laptopwatch/LaptopWatchEvidenceManagement.kt": (
             "fun deleteAllLocal(", "fun exportReport(", "content.none",
+            "LaptopWatchEvidenceVault.deleteAllLocal", "LaptopWatchEvidenceVault.openLocal",
+            "LaptopWatchEvidenceVault.deleteLocal", "noBackupFilesDir", "migrateLegacy",
+            "reapPendingDownloads",
         ),
         "mobile/ios/LaptopWatchPinnedTransport/Sources/LaptopWatchPinnedTransport.swift": (
-            "import UIKit", "@objc(deleteAllLocal:rejecter:)",
+            "import UIKit", "AES.GCM.seal", "AES.GCM.open",
+            "kSecAttrAccessibleWhenUnlockedThisDeviceOnly", "@objc(deleteAllLocal:rejecter:)",
+            "@objc(closePreview:id:resolver:rejecter:)", "reapPendingDownloads",
+            "LaptopWatchEvidenceVault.deleteAll",
+            "LaptopWatchEvidenceVault.openLocal", "LWEV1",
         ),
         "mobile/ios/LaptopWatchPinnedTransport/Sources/LaptopWatchPinnedTransportBridge.m": (
             "sendPinned:", "downloadPinned:", "deleteLocal:", "exportLocal:",
-            "sendSignedRelay:", "exportReport:", "deleteAllLocal:",
+            "sendSignedRelay:", "exportReport:", "deleteAllLocal:", "closePreview:",
         ),
         "mobile/src/net/SignedClient.js": (
             "GET /api/status", "POST /api/lock", "POST /api/alarm",
@@ -133,6 +141,7 @@ def native_contract() -> None:
         ),
         "mobile/src/net/evidence.js": (
             "downloadEvidence", "deleteEvidenceLocal", "exportEvidenceLocal", "purgePrivateEvidence",
+            "closeEvidencePreview",
         ),
         "mobile/src/media/live.js": (
             "startLiveView", "mediaDevices.getUserMedia", "localMicrophone.getTracks()",
@@ -143,12 +152,16 @@ def native_contract() -> None:
         "mobile/src/App.jsx": (
             "await purgePrivateEvidence()", "await clearCachedAlerts(", "reconcilePushOnForeground",
             "closeCommercialAccount", "Permanently close commercial account",
+            "state !== 'active' && selectedMedia",
         ),
         "mobile/android/app/build.gradle": (
-            "laptopwatchFcmEnabled", "google-services.json",
+            "laptopwatchFcmEnabled", "google-services.json", "src/fcm/java",
         ),
-        "mobile/android/app/src/main/java/com/kc/laptopwatch/LaptopWatchFcmService.kt": (
+        "mobile/android/app/src/fcm/java/com/kc/laptopwatch/LaptopWatchFcmService.kt": (
             "token_sync_pending", "onNewToken",
+        ),
+        "mobile/android/app/src/fcm/java/com/kc/laptopwatch/LaptopWatchPushModule.kt": (
+            "FirebaseApp", "FirebaseMessaging", "LaptopWatchPushPackage",
         ),
         "mobile/src/notifications/push.js": (
             "reconcilePushOnForeground", "acknowledgeTokenSync",
@@ -208,8 +221,9 @@ def native_contract() -> None:
     require_file("mobile/.gitignore", (
         "**/google-services.json", "**/GoogleService-Info.plist",
     ))
-    if (ROOT / ".github/workflows").exists():
-        ERRORS.append("GitHub Actions workflows are disabled by owner policy")
+    # CI is now part of the source contract; verify all platform suites are present.
+    for workflow in ("ci-python.yml", "ci-mobile.yml", "ci-desktop.yml", "ci-rust.yml"):
+        require_file(f".github/workflows/{workflow}", ("pull_request:", "workflow_dispatch:"))
     # Owner explicitly approved proprietary licensing of original source.
     require_file("LICENSE", ("Proprietary Software License Notice", "Third-party components"))
 
@@ -320,13 +334,13 @@ def design_and_python() -> None:
     ))
     require_file("desktop/src-python/laptopwatch/evidence_crypto.py", (
         "AESGCM", "LWEV1", "PREFIX_BYTES = 12", "_nonce", "encrypt_stream", "decrypt_to_temp",
-        "encrypted_size", "CHUNK_BYTES", "EvidenceCryptoError",
+        "encrypted_size", "CHUNK_BYTES", "EvidenceCryptoError", "nonce = _nonce(prefix, counter)",
     ))
     require_file("desktop/src-python/laptopwatch/evidence.py", (
         "get_evidence_key", "materialize_decrypted", "encrypt_file",
-        "nonce = _nonce(prefix, counter)",
         "_migrate_legacy_plaintext_evidence", "_recover_interrupted_recordings",
-        "encrypted_size(self.max_file_bytes)", "photo-{clip_id}.jpg.lwenc",
+        "encrypted_size(len(jpeg))", "encrypted_size(current_size)",
+        "photo-{clip_id}.jpg.lwenc",
         "video-{evidence_id}.mp4.lwenc", "Evidence directory must not be a symlink",
     ))
     require_file("desktop/src-python/tests/test_evidence_crypto.py", (

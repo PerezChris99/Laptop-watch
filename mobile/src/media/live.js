@@ -34,18 +34,23 @@ export async function startLiveView(client, onStream, options = {}) {
       if (options.talkback === true) {
         // Must follow explicit user confirmation AND an OS runtime permission
         // check in the UI. Never created by background service or alerts.
-        localMicrophone = await mediaDevices.getUserMedia({
+        // The RN WebRTC typings omit browser audio constraint fields supported at runtime.
+        const microphoneConstraints = /** @type {any} */ ({
           audio: { echoCancellation: true, noiseSuppression: true },
           video: false,
         });
+        localMicrophone = await mediaDevices.getUserMedia(microphoneConstraints);
         const audioTrack = localMicrophone.getAudioTracks()[0];
         if (!audioTrack) throw new Error('No permitted phone microphone track');
         await transceiver.sender.replaceTrack(audioTrack);
       }
     }
     peer.ontrack = (event) => {
-      const media = event.streams?.[0];
-      if (!stopped && event.track?.kind === 'video' && media) {
+      // react-native-webrtc types this callback as a generic Event although
+      // its runtime payload is the standard RTCTrackEvent contract.
+      const trackEvent = /** @type {any} */ (event);
+      const media = trackEvent.streams?.[0];
+      if (!stopped && trackEvent.track?.kind === 'video' && media) {
         stream = media;
         onStream(media);
       }

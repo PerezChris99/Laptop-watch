@@ -12,7 +12,7 @@
     "prebuild": "python ../design/generate.py --check",
     "lint": "eslint . --max-warnings=0",
     "check:js": "tsc --noEmit --project jsconfig.json",
-    "format:check": "prettier --check \"src-ui/src/**/*.{js,jsx,css}\"",
+    "format:check": "prettier --check \"src-ui/src/**/*.{js,jsx}\" \"src-ui/src/app.css\"",
     "test:ui": "vitest run --environment jsdom"
   },
   "dependencies": {

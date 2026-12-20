@@ -109,9 +109,7 @@ Before issuing invitations, the proprietor MUST embed the authentic issuer
 distribute through a reviewed signed build; blank means free-only/fail closed.
 The merchant's API response cannot update that trust anchor.
 
-Open account signup, email verification, cross-device account recovery, native
-mobile/store purchases, mobile entitlement enforcement, and real hosted
-merchant acceptance remain **incomplete**. The checkout page must be tested
+Public account signup, email verification and cross-device account recovery remain **incomplete**; device activation still uses a one-time operator invitation. The mobile app now contains a signed, device-bound lease verifier, a Paddle-host allowlisted customer portal action and explicit account closure, but its issuer public-key trust anchor is blank in the default source build, so paid entitlements remain disabled until a reviewed release key is pinned. Native mobile/store purchases are not implemented. Real hosted merchant acceptance remains **incomplete**. The checkout page must be tested
 against Paddle's real sandbox, including CSP/frame/network calls, before
 enabling any production customer payments.
 

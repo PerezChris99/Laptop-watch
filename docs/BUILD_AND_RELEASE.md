@@ -13,18 +13,14 @@ Do not distribute unsigned or unknown-good binaries as commercial releases.
 | Target | Required |
 |---|---|
 | Python sidecar | Python 3.11–3.13, pip, camera permission, optionally GNSS receiver through gpsd |
-| Android | JDK 17+, Android SDK 36.1, Gradle 9.3.1, Android Studio + real Android 8+ phone |
+| Android | JDK 17+, Android SDK 37, Gradle 9.4.1 wrapper, NDK 28.2.13676358, real Android 8+ phone |
 | Desktop | Node 22+, Rust toolchain, Tauri 2 prerequisites, PyInstaller, Pillow |
 | Linux desktop | WebKitGTK, GTK3, appindicator, OpenSSL, native audio libraries |
 | Mac desktop | Xcode command-line tools; valid Apple Developer ID for distribution |
 | Windows desktop | WebView2, Microsoft Windows SDK, signing certificate for reputation |
 | Self-hosted relay | Docker/Compose, owner-controlled DNS, real HTTPS, secured disk |
 
-The Gradle wrapper binary and launcher scripts are not yet checked into the
-repository; this is a release blocker. Generate them from a **known-good
-Gradle 9.3.1 installation** (`gradle wrapper --gradle-version 9.3.1`),
-check the official distribution hash and commit wrapper artifacts. Do not
-pretend `./gradlew` works until that is done.
+The repository now tracks the Gradle wrapper scripts/JAR and pins the Gradle 9.4.1 distribution SHA-256 in mobile/android/gradle/wrapper/gradle-wrapper.properties. The mobile source preflight validates the wrapper JAR and checksum metadata. A real ./gradlew invocation and Android compilation are still required on a supported host; the tracked wrapper is not a passing build.
 
 ## 2. Python and relay security tests
 

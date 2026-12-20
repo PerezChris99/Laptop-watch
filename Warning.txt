@@ -42,3 +42,29 @@ fabricated coordinates, biometric dossiers or covert camera/audio.
 
 See docs/STATUS.md, docs/KOTLIN_RETIREMENT.md, docs/PARITY.md and
 docs/RELEASE_RUNBOOK.md for exact source and separate acceptance gates.
+
+
+19 December 2026 source checkpoint
+----------------------------------
+
+New source added on the working branch:
+- Android encrypted evidence vault now uses one AndroidKeyStore-backed path
+  for download, reopen, export, delete and unpair purge; download is encrypted
+  while streaming, with read-back-verified legacy migration.
+- iOS Keychain-backed AES-GCM LWEV1 vault, authenticated migration, protected
+  preview, export, delete and key erasure source.
+- Signed mobile customer-portal access; strict Paddle portal host validation.
+- Native evidence source regression tests and GitHub Actions definitions for
+  Python, desktop, Rust, Android and iOS.
+
+NOT GREEN / NOT RELEASED:
+- No GitHub Actions run for this working branch has been observed.
+- Native builds and all unit/integration/device suites remain unexecuted.
+- Dependency lockfiles remain missing; generate/review authentic resolutions.
+- No public email-verified signup or cross-device recovery.
+- Mobile issuer public-key pin remains blank until provisioning and review.
+- No iOS APNs/background push source/configuration.
+- No merchant sandbox acceptance, provisioned relay/FCM/GNSS, signed installer,
+  penetration test, performance/soak evidence, or independent release approval.
+
+DO NOT SHIP, SELL, OR CLAIM 100% SECURITY OR PRODUCTION READINESS.

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isSupportedPreference, isValidPreferenceValue } from '../src/storage/preferences.js';
 
-const validAccount = '11111111-1111-4111-8111-111111111111';
+const validAccount = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const validOrigin = 'https://billing.example.com';
 const validLease = 'eyJ2IjoxfQ.c2lnbmF0dXJl';
 

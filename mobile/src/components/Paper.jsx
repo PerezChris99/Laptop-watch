@@ -1,3 +1,4 @@
+// @ts-check
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import PropTypes from 'prop-types';
@@ -19,6 +20,8 @@ const styles = StyleSheet.create({
 export function PaperCard({ children }) { return <View style={styles.card}>{children}</View>; }
 PaperCard.propTypes = { children: PropTypes.node };
 
+/** @param {{title: string, subtitle?: string}} props */
+/** @param {{title: string, subtitle?: string}} props */
 export function SectionHeader({ title, subtitle }) {
   return <View><Text style={styles.heading}>{title}</Text>{subtitle ? <Text style={styles.subheading}>{subtitle}</Text> : null}</View>;
 }

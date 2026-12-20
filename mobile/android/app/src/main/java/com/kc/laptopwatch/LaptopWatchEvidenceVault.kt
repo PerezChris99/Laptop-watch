@@ -269,10 +269,37 @@ internal object LaptopWatchEvidenceVault {
         }
     }
 
+    /** Reap only native-owned interrupted transfer files; unknown entries fail closed. */
+    fun reapPendingDownloads(directory: File, force: Boolean = false) = synchronized(gate) {
+        if (!directory.exists()) return@synchronized
+        safeDirectory(directory)
+        val pending = File(directory, ".pending")
+        if (!pending.exists()) return@synchronized
+        require(pending.isDirectory && !Files.isSymbolicLink(pending.toPath())) {
+            "Unsafe pending evidence directory"
+        }
+        val cutoff = System.currentTimeMillis() - 60 * 60 * 1000
+        val items = pending.listFiles() ?: error("Cannot inspect pending evidence")
+        val pattern = Regex("\\.download-[A-Fa-f0-9-]{36}")
+        for (item in items) {
+            require(pattern.matches(item.name) && item.isFile &&
+                !Files.isSymbolicLink(item.toPath())) {
+                "Unknown pending evidence entry; refusing cleanup"
+            }
+            if (force || item.lastModified() < cutoff) {
+                require(item.delete()) { "Interrupted evidence could not be removed" }
+            }
+        }
+        if (pending.listFiles()?.isEmpty() == true) {
+            require(pending.delete()) { "Pending evidence directory could not be removed" }
+        }
+    }
+
     fun vaultFile(directory: File, kind: String, id: String): File {
         require(kind == "photo" || kind == "video")
         decodeId(id)
         safeDirectory(directory)
+        reapPendingDownloads(directory)
         val extension = if (kind == "photo") "jpg" else "mp4"
         return File(directory, "$kind-$id.$extension.lwenc")
     }
@@ -313,7 +340,9 @@ internal object LaptopWatchEvidenceVault {
     fun migrateLegacy(oldDirectory: File, newDirectory: File) = synchronized(gate) {
         if (!oldDirectory.exists()) return@synchronized
         require(oldDirectory.isDirectory && !Files.isSymbolicLink(oldDirectory.toPath()))
+        reapPendingDownloads(oldDirectory, force = true)
         safeDirectory(newDirectory)
+        reapPendingDownloads(newDirectory)
         val entries = oldDirectory.listFiles() ?: error("Cannot inspect legacy evidence")
         val pattern = Regex("(photo|video)-([a-f0-9]{32})\\.(jpg|mp4)")
         val decrypted = File(newDirectory, ".decrypted")
@@ -348,8 +377,12 @@ internal object LaptopWatchEvidenceVault {
     }
 
     fun deleteAllLocal(directory: File) = synchronized(gate) {
-        if (!directory.exists()) return@synchronized
+        if (!directory.exists()) {
+            destroyKey()
+            return@synchronized
+        }
         require(directory.isDirectory && !Files.isSymbolicLink(directory.toPath()))
+        reapPendingDownloads(directory, force = true)
         val entries = directory.listFiles() ?: error("Cannot inspect private evidence")
         for (entry in entries) {
             if (entry.name == ".decrypted") {

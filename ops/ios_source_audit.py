@@ -78,7 +78,6 @@ def audit(root: Path = ROOT, *, require_generated_icon: bool = False) -> list[st
     except (ValueError, TypeError, ExpatError):
         errors.append('Invalid iOS privacy manifest')
     required(project, 'PrivacyInfo.xcprivacy in Resources', 'project.pbxproj')
-    required(project, 'Prepare iOS AppIcon', 'project.pbxproj')
     required(project, 'IPHONEOS_DEPLOYMENT_TARGET = 15.1', 'project.pbxproj')
     required(project, 'ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon', 'project.pbxproj')
     for name in ('AppDelegate.swift in Sources', 'SceneDelegate.swift in Sources'):
@@ -109,7 +108,8 @@ def audit(root: Path = ROOT, *, require_generated_icon: bool = False) -> list[st
         errors.append('Original tracked LaptopWatch icon artwork missing')
     for token in ('sips', 'AppIcon-1024.png', 'verify_ios_icon.py'):
         required(shell, token, 'prepare_ios_assets.sh')
-    required(project, 'prepare_ios_assets.sh', 'project.pbxproj')
+    if 'Prepare iOS AppIcon' in project or 'prepare_ios_assets.sh' in project:
+        errors.append('iOS icon must be generated before Xcode asset compilation, not by a cyclic build phase')
     required(verify_script, '1024', 'verify_ios_icon.py')
     if require_generated_icon:
         target = root / native / 'Images.xcassets/AppIcon.appiconset/AppIcon-1024.png'

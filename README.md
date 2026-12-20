@@ -14,7 +14,8 @@ React Native Android/iOS · Tauri + Rust desktop · Python signed gateway
 > The owner authorized retiring the former Kotlin Compose app on
 > **14 November 2026**. The overhaul has one canonical React Native mobile app,
 > but neither its native builds nor cross-device security and performance have
-> been certified. Do not sell or distribute this revision as a finished
+> been certified. The Android/iOS evidence vault source has since been
+> integrated; compiler, handset and at-rest acceptance remain unverified. Do not sell or distribute this revision as a finished
 > anti-theft product.
 
 ## What it does
@@ -85,8 +86,8 @@ unprovisioned external services impose real limits.
 | Verified person incidents | Model-gated local guard and signed incident metadata | Licensed weights, accuracy and false positives |
 | GNSS/recovery | Real gpsd last-seen history, opt-in signed encrypted relay | Receiver, network outage and field testing |
 | Push/notifications | Android owner-gated FCM source + relay token rotation | Firebase provisioning, delivery and Doze |
-| Private local storage | Phone Keychain seed + OP-SQLite SQLCipher cache; desktop OS-keyring-wrapped identity and chunked AES-GCM evidence vault | Native keyring, media migration/recovery, SQLCipher, reinstall, tamper and at-rest acceptance |
-| Commercial distribution | Proprietary source license; tested Paddle webhook/entitlement service (operator-enrolled devices; signed checkout tickets) | Client enforcement, self-service checkout, genuine locks, merchant approval, builds/signing/legal acceptance |
+| Private local storage | Phone Keychain seed + SQLCipher cache; AndroidKeyStore and iOS Keychain chunked AES-GCM evidence vault source; desktop OS-keyring identity and encrypted evidence | Native builds, media migration/recovery, SQLCipher, reinstall, tamper, key loss/rotation and at-rest acceptance |
+| Commercial distribution | Proprietary source license; Paddle signed billing service; operator invitations; mobile signed-lease verifier, account closure and validated customer portal source | Pinned mobile issuer key, public signup/recovery, merchant acceptance, full locks, builds/signing/legal acceptance |
 
 **Source implementation is not equivalent to a passing build.**
 The original Kotlin app was retired at the owner's direction, not because
