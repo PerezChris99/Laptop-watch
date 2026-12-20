@@ -119,7 +119,7 @@ Source changes alone never satisfy final production-release acceptance.
 - [x] Real-world acceptance uses an independently signed exact-commit report set
 - [x] Recovery CLI creates encrypted consistent SQLite backups and refuses destructive restore
 - [x] Focused local tool tests: 31 passed (not a complete checkout)
-- [ ] Generate and review authentic dependency lockfiles on connected toolchains
+- [x] Generate and validate authentic npm, Cargo, CocoaPods and Python dependency locks on connected toolchains
 - [ ] Execute all integrated tests, build native release packages and install on devices
 - [ ] Conduct backup/restore drills on actual live datasets and size profiles
 - [ ] Provision independently approved signing/issuer identities and providers
@@ -139,7 +139,7 @@ Source changes alone never satisfy final production-release acceptance.
 - [x] Consent-only local sound for newly signed incidents while app is open
 - [x] Source tests detect icon/bridge/scheme and Android-only setting drift
 - [x] Fix stale Node push-policy test import and isolate policy logic
-- [ ] Generate and review genuine mobile npm and CocoaPods lockfiles
+- [x] Generate and review genuine mobile npm and CocoaPods lockfiles
 - [ ] Run Xcode 26+ simulator and physical iPhone builds/tests
 - [ ] Validate QR, pin mismatch, storage, media, notifications, relay and privacy
 - [ ] Provision Apple Developer team, sign, TestFlight, store privacy approval
@@ -188,3 +188,25 @@ This checkpoint records source changes only. It does not supersede STOP-SHIP.
 
 **Release remains STOP-SHIP.** Lockfile validation and passing source tests
 do not certify compiled native apps, shipped installers or real-world safety.
+
+
+## 20 December 2026 — updated engineering evidence
+
+- [x] Python desktop, billing and relay tests pass in isolated hash-locked environments.
+- [x] Desktop UI tests, lint, JavaScript checks, formatting and Vite production build pass.
+- [x] Rust formatting, unit tests, Clippy and Linux compile pass.
+- [x] Android release APK compilation and unit tests pass in GitHub Actions.
+- [x] iOS simulator compilation and standalone storyboard compilation pass in GitHub Actions.
+- [x] Unsigned Tauri bundle builds pass on Windows, macOS and Linux.
+- [x] Seven genuine npm/Cargo/Pod/Python lockfiles are committed and validated.
+- [x] Mobile and desktop full npm audits report zero known vulnerabilities after dependency remediation.
+- [ ] Physical Android/iOS/laptop installation and end-to-end security/media/recovery tests.
+- [ ] Signed/notarised installers, Apple/Google store acceptance and update/uninstall tests.
+- [ ] Live Paddle sandbox, customer registration/recovery and merchant operations.
+- [ ] External owner relay, Firebase, GNSS hardware and licensed model deployment.
+- [ ] Independent penetration/privacy review, legal approval and 24-hour performance soak.
+- [ ] WAN live media, WAN intercom and WAN remote controls are not current features;
+      these require additional source work as well as infrastructure.
+
+**Release remains STOP-SHIP.** Automated build/test success is not a substitute
+for physical acceptance, trusted signing, provider approval or legal review.

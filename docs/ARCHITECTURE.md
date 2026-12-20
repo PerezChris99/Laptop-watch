@@ -13,8 +13,8 @@ These ADRs govern architecture, not evidence of complete native verification.
 
 ```mermaid
 flowchart TB
- A[Android controller] -->|signed pinned HTTPS| G[TLS control gateway]
- A <-->|DTLS-SRTP video and Opus audio| P[Desktop aiortc peer]
+ A[Android / iOS controller] -->|QR-pinned private-LAN HTTPS| G[TLS control gateway]
+ A <-->|LAN DTLS-SRTP video and Opus audio| P[Desktop aiortc peer]
  D[Tauri 2 + React JSX desktop] -->|Tauri IPC| L[Local loopback control interface]
  L --> E[Python sidecar]
  G --> E
@@ -22,17 +22,41 @@ flowchart TB
  E --> C[OS camera microphone and lock controls]
  E --> F[Motion prefilter and person classifier]
  E --> Q[Append-only local audit]
- A <-->|authenticated signaling| S[Self-hosted signaling]
- S --- T[Optional coturn relay]
+ A <-->|signed encrypted metadata only| S[Optional location / incident relay]
+ S -. Android FCM hints only .-> A
 ```
 
-**Trust boundaries:** Android mobile device, user-owned desktop OS, local network, optional Internet signaling and TURN. The user must see and authorize camera/microphone capture. Pairing is explicitly approved on the laptop.
+**Trust boundaries:** Android/iOS mobile device, user-owned desktop OS and
+paired private LAN. The optional owner relay handles signed encrypted
+location/incident metadata only. It is not a WebRTC signaling server or media
+relay. The user must see and authorize camera/microphone capture. Pairing is
+explicitly approved on the laptop.
+
+**Shipped network scope:** live phone controls, discovery and WebRTC media are
+LAN-only. The native mobile control transport restricts paired laptop endpoints
+to private IPv4 addresses; the mobile peer connection currently has an empty
+ICE-server list. WAN live media, intercom and remote controls are not delivered
+by the current implementation. They require additional authenticated signaling,
+WAN-capable peer discovery, TURN credential handling and mobile/desktop code,
+as well as separately provisioned infrastructure. The optional metadata relay
+does not provide those paths.
 
 ## ADR-001: WebRTC for real-time video and intercom — accepted / target
 
 **Old:** GET JPEG snapshots, README-implied MJPEG and uploaded audio warnings. It cannot provide full-duplex, network migration, encryption and the requested latency guarantees in a complete media transport.
 
-**New:** aiortc peer sends one video track and two-direction Opus audio tracks; Android uses a supported, maintained WebRTC SDK. WebRTC negotiates DTLS-SRTP, ICE and congestion control. Media exits via TURN only when direct candidate pairs fail. Keep REST for lock/alarm/status/config and still-frame emergency fallback, never for continuous media.
+**Target design:** aiortc peer sends one video track and two-direction Opus
+audio tracks; mobile uses a maintained WebRTC SDK. WebRTC negotiates DTLS-SRTP,
+ICE and congestion control. A WAN deployment would use TURN only when direct
+candidates fail. Keep REST for lock/alarm/status/config and still-frame
+emergency fallback, never for continuous media.
+
+**Current implementation boundary:** the mobile client currently configures no
+STUN/TURN servers and the paired HTTPS control transport is private-LAN-only.
+The desktop WebRTC engine alone does not complete WAN operation. Treat WAN
+media and intercom as unimplemented until the authenticated signaling, remote
+candidate exchange, TURN credential lifecycle and phone-side path are built
+and tested.
 
 **Decision constraints:** negotiate H.264/VP8 according to device support; measure actual negotiated codec and encode path (avoid assuming aiortc automatically uses hardware acceleration). On capture set buffer size to one where the camera backend supports it, discard stale frames, explicitly release camera when disarmed. After 5s failed ICE negotiation, show labeled still-image fallback. Validate fallback security with pinned TLS, not anonymous HTTP.
 
@@ -52,7 +76,14 @@ flowchart TB
 
 **Old:** manual IP entry, arbitrary LAN-first probes and optional user-entered tunnel.
 
-**New:** desktop advertises `_laptopwatch._tcp.local` (id, version, name, fingerprint); Android uses `NsdManager`. After pairing, ICE prefers reachable host candidates, then STUN server reflexive peer-to-peer, then opt-in TURN relay. Report observed selected candidate-pair class as Direct LAN, P2P WAN or Relay WAN. Never infer WAN/LAN solely from IP ranges. Network callback triggers ICE restart and bounded connection recovery, then still fallback.
+**Current LAN implementation:** desktop advertises `_laptopwatch._tcp.local`
+(id, version, name, fingerprint); Android uses `NsdManager`. After pairing,
+the phone confirms the pinned laptop endpoint and uses LAN host candidates.
+The current mobile connection has no STUN/TURN configuration. The documented
+STUN server-reflexive and TURN path remains a future WAN design, not an
+accepted current capability. Never infer WAN/LAN solely from IP ranges.
+Network callbacks and ICE restart behaviour still require physical network
+handoff acceptance.
 
 **Acceptance:** Wi-Fi 2.4/5GHz, mobile CGNAT, symmetric NAT, Wi-Fi→cellular handoff; 2s ICE restart recovery measured.
 
@@ -97,7 +128,9 @@ Release boundaries:
 - Direct LAN can be HTTP only for an initial *explicitly insecure and developer-only* compatibility mode; production camera and controls require authenticated encrypted transport.
 - Android 15+ limits `dataSync` foreground service time to six hours per 24 hours in the background. Rework continuous monitoring and notifications; do not rename foreground service type just to evade platform policy: https://developer.android.com/develop/background-work/services/fgs/timeout
 - Client-only zero-cloud marketing must be reevaluated if relay, signaling, payments, licensing, push, or analytics providers are deployed. Data flow statements must match actual deployments.
-- Current Android `minSdk=24` disagrees with README Android 8+ claim. Choose an explicitly tested minimum, not only a badge.
+- Android `minSdkVersion=26` (Android 8.0) is now aligned with the README
+  claim. Physical devices at the minimum supported API and newer still need
+  acceptance testing.
 
 ## Overhaul checkpoints — 2026-11-14 (not production accepted)
 
@@ -107,11 +140,15 @@ single-instance and five-crash/60-second backoff logic, with a generation
 fence to prevent stale monitors clearing a replacement process. The design
 is **uncompiled/unverified** until cargo/native device tests pass.
 
-**Owner channel deviation:** The current owner dashboard still uses Tauri
-IPC and local authorized CLI calls. It does NOT yet implement the proposed
-per-launch bearer-token loopback HTTP channel and separately pinned signed
-loopback health endpoint. This security boundary is a P0 stop-ship gate;
-never add an anonymous localhost control route to satisfy a design checklist.
+**Owner health channel — implemented in source, native acceptance pending:**
+Rust creates a random 32-byte secret for each sidecar launch and passes it
+only through the child process environment. The Python owner-health listener
+is loopback-only, requires the per-launch bearer, limits its routes to health
+and a narrowly scoped evidence-retention purge, and returns a nonce-bound
+HMAC proof. The Rust desktop shell verifies that proof before treating the
+sidecar as healthy. This is distinct from phone control, which continues to
+use the paired Ed25519/TLS gateway. Windows/macOS/Linux process, port-race,
+spoofing and lifecycle acceptance is still required.
 
 **Signed audit UI:** Local history is served via Tauri IPC calling
 `laptopwatch audit-history`, which verifies the whole Ed25519 chained log
@@ -139,9 +176,9 @@ security/recovery as externally verified. See `docs/DEFECTS.md`.
 
 ```text
 Android RN JS UI / native Kotlin                 iOS RN JS UI / native Swift
-   | QR camera + owner approved Ed25519 pairing      | QR + Keychain + pinning
-   | native pinned OkHttp / signed LW1               | native pinned URLSession / LW1
-   +--------------- paired private LAN ------------+
+   | QR + owner-approved Ed25519 pairing              | QR + Keychain + pinning
+   | native pinned OkHttp / signed LW1                 | native pinned URLSession / LW1
+   +--------------- paired private LAN --------------+
                                |
                   Python HTTPS port 8765
              SignedRequestVerifier/replay cache

@@ -270,3 +270,29 @@ person-model weights, signing certificates, legal terms, independent security
 review and performance/soak results remain outstanding.
 
 No security certification or production release approval is implied.
+
+
+## 20 December 2026 — current main automated verification
+
+The original tables are historical baseline findings, including entries tied
+to the retired Kotlin Compose application. They must not be treated as
+confirmed current defects without checking the current React Native paths.
+
+Current main has passed GitHub Actions for Python/services, desktop UI,
+Rust formatting/tests/Clippy/Linux compile, Android release compilation,
+iOS simulator compilation and unsigned Windows/macOS/Linux desktop bundles.
+The npm audit policy passes. Desktop full graph and production graph have zero
+findings; mobile production graph has zero findings; mobile full development/
+test graph retains 19 moderate advisories in the React Native Jest preset and
+related testing/coverage dependencies.
+
+Still not independently accepted: physical handset/laptop operation, camera
+and microphone behaviour, WebRTC network handoff, storage-key loss/recovery,
+forensic migration on real devices, installer signing/update/uninstall,
+Paddle, remote relay/FCM/GNSS and licensed model operation, penetration/privacy
+assessment, legal approval and measured performance/soak.
+
+The current product is LAN-only for mobile controls and live media. The
+optional relay is metadata-only and does not implement WAN signaling/media.
+iOS background APNs push is not implemented; customer onboarding remains
+operator-invitation based; the mobile licence issuer key is not provisioned.
