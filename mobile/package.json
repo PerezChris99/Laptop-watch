@@ -65,11 +65,8 @@
     "performanceMode": true
   },
   "overrides": {
-    "@react-native/jest-preset": {
-      "babel-jest": "30.4.2",
-      "jest-environment-node": "30.4.2"
-    },
-    "babel-jest": "30.4.2",
+    "babel-jest": "30.4.1",
+    "jest-environment-node": "30.4.1",
     "babel-plugin-istanbul": "8.0.0",
     "test-exclude": "8.0.0",
     "glob": "14.0.8",
