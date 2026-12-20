@@ -122,8 +122,12 @@ function sha256Hex(value) {
 
 /** Start self-service registration. Verification is sent to the address, never returned by the API. */
 export async function registerCustomerAccount(email, billingUrl) {
-  if (typeof email !== 'string' || !/^[^\\s@<>]{1,64}@[^\\s@<>]{1,189}\\.[^\\s@<>]{2,63}$/.test(email.trim()))
+  if (
+    typeof email !== 'string' ||
+    !/^[^\s@<>]{1,64}@[^\s@<>]{1,189}\.[^\s@<>]{2,63}$/.test(email.trim())
+  ) {
     throw new LicenseUnavailable('Enter a valid email address');
+  }
   const response = await post(billingUrl, '/v1/accounts/register', { email: email.trim() });
   if (response.accepted !== true) throw new LicenseUnavailable('Registration request was not accepted');
   return response;
@@ -146,14 +150,14 @@ export async function verifyCustomerEmail(token, billingUrl) {
 
 /** Request an email challenge for account recovery; response does not reveal whether the email exists. */
 export async function requestAccountRecovery(email, billingUrl) {
-  if (typeof email !== 'string' || !/^[^\\s@<>]{1,64}@[^\\s@<>]{1,189}\\.[^\\s@<>]{2,63}$/.test(email.trim()))
+  if (typeof email !== 'string' || !/^[^\s@<>]{1,64}@[^\s@<>]{1,189}\.[^\s@<>]{2,63}$/.test(email.trim()))
     throw new LicenseUnavailable('Enter a valid email address');
   const response = await post(billingUrl, '/v1/accounts/recover', { email: email.trim() });
   if (response.accepted !== true) throw new LicenseUnavailable('Recovery request was not accepted');
   return response;
 }
 
-/** Recover a previously registered account with email access, an offline recovery code and a new device key. */
+/** Recover a registered account with email access, an offline code and a new device key. */
 export async function recoverCommercialAccount(paired, accountId, billingUrl, emailToken, recoveryCode) {
   identity(paired, accountId);
   if (typeof emailToken !== 'string' || typeof recoveryCode !== 'string')
@@ -162,9 +166,21 @@ export async function recoverCommercialAccount(paired, accountId, billingUrl, em
   const nonce = b64url(secureRandom16());
   const pub = b64url(publicKey(paired.privateSeed));
   const transcript =
-    'LW-RECOVER-1\\n' + accountId + '\\n' + paired.deviceId + '\\n' + pub + '\\n' +
-    timestamp + '\\n' + nonce + '\\n' + sha256Hex(emailToken.trim()) + '\\n' +
-    sha256Hex(recoveryCode.trim()) + '\\n';
+    'LW-RECOVER-1\\n' +
+    accountId +
+    '\\n' +
+    paired.deviceId +
+    '\\n' +
+    pub +
+    '\\n' +
+    timestamp +
+    '\\n' +
+    nonce +
+    '\\n' +
+    sha256Hex(emailToken.trim()) +
+    '\\n' +
+    sha256Hex(recoveryCode.trim()) +
+    '\\n';
   const response = await post(billingUrl, '/v1/accounts/complete-recovery', {
     account_id: accountId,
     device_id: paired.deviceId,
@@ -175,9 +191,13 @@ export async function recoverCommercialAccount(paired, accountId, billingUrl, em
     nonce,
     signature: b64url(sign(paired.privateSeed, utf8ToBytes(transcript))),
   });
-  if (response.recovered !== true || response.revoked_previous_devices !== true ||
-      typeof response.recovery_code !== 'string')
+  if (
+    response.recovered !== true ||
+    response.revoked_previous_devices !== true ||
+    typeof response.recovery_code !== 'string'
+  ) {
     throw new LicenseUnavailable('Account recovery was not confirmed');
+  }
   return response.recovery_code;
 }
 
