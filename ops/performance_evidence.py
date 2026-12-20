@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime
 import hashlib
+import hmac
 import json
 import math
 from pathlib import Path
@@ -210,12 +211,22 @@ def evaluate_document(document: Any) -> dict[str, Any]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", required=True, type=Path, help="Owner-captured raw measurement JSON")
+    parser.add_argument("--input", required=True, type=Path, help="Owner-captured measurement JSON")
+    parser.add_argument("--raw-log", required=True, type=Path,
+                        help="Original unmodified measurement log whose SHA-256 is recorded in the JSON")
     parser.add_argument("--output", type=Path, help="Write evaluation JSON to this path")
     args = parser.parse_args(argv)
     try:
         raw = args.input.read_bytes()
         source = json.loads(raw)
+        if not args.raw_log.is_file():
+            raise EvidenceError("the original raw measurement log is required")
+        digest = hashlib.sha256()
+        with args.raw_log.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+        if not hmac.compare_digest(digest.hexdigest(), str(source.get("raw_log_sha256", ""))):
+            raise EvidenceError("raw_log_sha256 does not match the supplied original log")
         result = evaluate_document(source)
     except (OSError, json.JSONDecodeError, EvidenceError) as exc:
         print(f"Invalid performance evidence: {exc}", file=sys.stderr)
