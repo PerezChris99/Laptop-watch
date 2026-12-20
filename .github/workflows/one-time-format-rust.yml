@@ -14,7 +14,7 @@ concurrency:
 jobs:
   format:
     if: github.actor != 'github-actions[bot]'
-    name: Format and verify Rust source
+    name: Format and verify all Rust sources
     runs-on: ubuntu-22.04
     timeout-minutes: 20
     steps:
@@ -40,7 +40,7 @@ jobs:
             echo "Rust source is already formatted."
             exit 0
           fi
-          git add desktop/src-tauri/src
+          git add desktop/src-tauri/build.rs desktop/src-tauri/src
           if git diff --cached --quiet; then
             echo "No Rust source changes to commit."
             exit 0
