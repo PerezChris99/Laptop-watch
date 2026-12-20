@@ -181,19 +181,19 @@ export async function recoverCommercialAccount(
   const transcript =
     'LW-RECOVER-1\n' +
     accountId +
-    '\\n' +
+    '\n' +
     paired.deviceId +
-    '\\n' +
+    '\n' +
     pub +
-    '\\n' +
+    '\n' +
     timestamp +
-    '\\n' +
+    '\n' +
     nonce +
-    '\\n' +
+    '\n' +
     sha256Hex(emailToken.trim()) +
-    '\\n' +
+    '\n' +
     sha256Hex(recoveryCode.trim()) +
-    '\\n';
+    '\n';
   const response = await post(billingUrl, '/v1/accounts/complete-recovery', {
     account_id: accountId,
     device_id: paired.deviceId,
