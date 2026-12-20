@@ -173,15 +173,20 @@ class RelayStore:
 
 def create_relay(registry: PairingRegistry, storage: RelayStore,
                  push_provider: FirebaseProvider | None = None,
-                 license_policy: RelayLicensePolicy | None = None) -> FastAPI:
+                 license_policy: RelayLicensePolicy | None = None,
+                 retention_days: int = 30) -> FastAPI:
     app = FastAPI(title="LaptopWatch Private Location Relay",
                   docs_url=None, openapi_url=None, redoc_url=None)
     verifier = SignedRequestVerifier(registry, SlidingWindowLimiter(max_attempts=90, period=60))
-    incidents = IncidentRelayStore(storage)
+    incidents = IncidentRelayStore(storage, retention_days=retention_days)
 
     async def flush_push():
+        last_purge = 0.0
         while True:
             try:
+                if time.monotonic() - last_purge >= 3600:
+                    await asyncio.to_thread(incidents.purge_expired)
+                    last_purge = time.monotonic()
                 if push_provider is not None:
                     for item in await asyncio.to_thread(incidents.pending_push):
                         accepted = await asyncio.to_thread(
