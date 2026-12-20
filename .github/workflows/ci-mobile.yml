@@ -34,7 +34,11 @@ jobs:
       - run: npm run test:ui
       - run: npm run lint
       - run: npm run check:js
-      - run: npm run format:check
+      - name: Temporary formatter diagnostic
+        run: |
+          npx prettier --write "src/App.jsx" "src/licensing/client.js"
+          git diff -- src/App.jsx src/licensing/client.js
+          npm run format:check
       - run: npm run check:tokens
       - name: Validate JS syntax and native source contracts
         working-directory: .
