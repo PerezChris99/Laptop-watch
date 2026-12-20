@@ -132,8 +132,9 @@ docs/                       Architecture, parity, threat model, release runbooks
 
 The deleted Kotlin Compose app and root Gradle build remain recoverable from
 Git history. Android **Kotlin native adapters inside the React Native app**
-are still required; those are not the retired product. No additional branches
-or GitHub Actions workflows are used.
+are still required; those are not the retired product. Use only the existing
+`perez` branch for development and `main` for integration/release. The tracked
+GitHub Actions workflows validate both branches and pull requests.
 
 ## Development and verification
 
@@ -147,7 +148,7 @@ python -m pip install -e './desktop/src-python[test,media,discovery]'
 python -m pytest -q desktop/src-python/tests
 
 cd mobile
-npm install          # first dependency resolution; review/commit lockfile
+npm ci               # install the reviewed, tracked dependency lockfile
 npm run test:protocol
 npm run test:ui
 npm run lint
