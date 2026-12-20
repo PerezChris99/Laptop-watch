@@ -87,7 +87,7 @@ real financial acceptance remain **BLOCKED**. See
 
 ```bash
 cd mobile
-npm install --package-lock-only
+npm ci --package-lock-only
 # REVIEW package-lock.json in the PR, pin transitive packages
 npm ci
 npm run test:protocol

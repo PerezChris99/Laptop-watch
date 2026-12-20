@@ -1,9 +1,11 @@
 # LaptopWatch — authoritative implementation status
 
 **Updated:** 20 December 2026  
-**Repository state:** owner-authorized source migration to React Native completed
-as a version-control decision; release automation and authentic dependency locks
-have since been added on the active engineering branch; **release is STOP-SHIP**.
+**Repository state:** owner-authorized React Native migration is complete.
+The current `main` has reproducible dependency locks, green automated Python,
+desktop, Rust, Android and iOS simulator checks, and unsigned Windows/macOS/Linux
+Tauri bundle builds. **Release remains STOP-SHIP** pending physical, signing,
+commercial, legal and operational acceptance.
 
 This is a source inventory, not a test certificate. Latest code-level
 overhaul changes include PR #19 (authenticated desktop health response)

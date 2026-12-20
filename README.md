@@ -184,8 +184,8 @@ python ops/verify_release.py --mode source
 python ops/verify_release.py --mode full --json verification-results.json
 ```
 
-The full mode requires real reviewed dependency locks, Android SDK, Rust,
-Xcode on macOS and still marks physical/security/commercial sign-off as
+The full mode requires the committed dependency locks, Android SDK, Rust and
+Xcode on macOS, and still marks physical/security/commercial sign-off as
 BLOCKED pending actual evidence. A source-only green result is never
 production approval. GitHub Actions now checks Python/services, desktop UI, Rust, mobile JavaScript,
 Android release compilation, iOS simulator compilation and unsigned
