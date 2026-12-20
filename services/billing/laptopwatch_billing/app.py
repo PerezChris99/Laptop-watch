@@ -346,6 +346,16 @@ class Store:
                        '(SELECT id FROM devices WHERE account_id=?)', (account_id,))
             db.execute('DELETE FROM devices WHERE account_id=?', (account_id,))
             db.execute('DELETE FROM enrollment_invites WHERE account_id=?', (account_id,))
+            # Erase customer identity and live email challenges on closure. Billing
+            # tombstones remain solely for cancellation, disputes and statutory records.
+            identity_table = db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='customer_identities'"
+            ).fetchone()
+            if identity_table:
+                db.execute("""DELETE FROM account_email_challenges
+                    WHERE account_id=? OR email=(SELECT email FROM customer_identities WHERE account_id=?)""",
+                    (account_id, account_id))
+                db.execute("DELETE FROM customer_identities WHERE account_id=?", (account_id,))
             # Closure tombstone revokes access immediately even if Paddle is offline.
             # Persist every outstanding recurring charge cancellation for retry.
             db.execute("""INSERT OR IGNORE INTO cancellation_jobs(subscription_id,account_id)
