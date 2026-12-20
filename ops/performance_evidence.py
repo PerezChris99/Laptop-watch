@@ -155,10 +155,16 @@ def evaluate_document(document: Any) -> dict[str, Any]:
                 raise EvidenceError("soak.frames_dropped is invalid")
             loss = frames_dropped / frames_total
             growth = (memory_end - memory_start) / memory_start
+            if elapsed < SOAK_MS:
+                soak_status = "INSUFFICIENT_DURATION"
+                missing.append("soak")
+            elif loss >= 0.001 or growth >= 0.05:
+                soak_status = "FAIL"
+                failures.append("soak")
+            else:
+                soak_status = "PASS"
             soak_result = {
-                "status": "PASS" if (
-                    elapsed >= SOAK_MS and loss < 0.001 and growth < 0.05
-                ) else "FAIL",
+                "status": soak_status,
                 "elapsed_ms": int(elapsed),
                 "frames_total": int(frames_total),
                 "frames_dropped": int(frames_dropped),
@@ -172,8 +178,6 @@ def evaluate_document(document: Any) -> dict[str, Any]:
                     "memory_growth_ratio_maximum_exclusive": 0.05,
                 },
             }
-            if soak_result["status"] == "FAIL":
-                failures.append("soak")
         except EvidenceError as exc:
             errors.append(str(exc))
             soak_result = {"status": "INVALID", "error": str(exc)}
