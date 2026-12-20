@@ -64,14 +64,13 @@ The evidence JSON must contain:
 Evaluate, for example:
 
 \`\`\`bash
-python ops/performance_evidence.py --input owner-physical-test.json --raw-log owner-physical-test.log --output performance-report.json
+python ops/performance_evidence.py --input owner-physical-test.json --raw-log owner-physical-test.log --expected-build-sha <exact-40-character-release-sha> --output performance-report.json
 \`\`\`
 
 Exit code 0 means the submitted performance evidence passed these defined budgets;
 exit code 1 means measured performance failed at least one budget; exit code 2 means
 evidence is invalid, missing or insufficient. Retain the raw logs and report with
-the release candidate. A PASS applies only to the exact supplied build SHA and device
-setup. It is not a security, merchant, legal or distribution approval.
+the release candidate. The required `--expected-build-sha` must match the evidence JSON's `build_sha`, so a report for another revision cannot satisfy the candidate's gate. A PASS applies only to that exact build SHA and device setup. It is not a security, merchant, legal or distribution approval.
 
 Battery/thermal measurements, CPU/GPU/memory traces, camera/audio quality, device
 coverage and the separate independent security assessment remain required evidence
