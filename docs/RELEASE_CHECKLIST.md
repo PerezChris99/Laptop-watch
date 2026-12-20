@@ -1,45 +1,36 @@
 # LaptopWatch — verified-release checklist
 
-**Updated 20 December 2026: engineering completion branch only; NOT a signed or sale-ready release.**
+**Updated 20 December 2026: commercial engineering checkpoint; NOT approved for production sale or distribution.**
 
-## Source implementation
+## Current commercial implementation status
 
-- [x] QR Ed25519 pairing, mobile Keystore, certificate fingerprint verification
-- [x] Scoped signed HTTPS control and nonce replay/identity revocation
-- [x] Consent-gated JPEG/MP4, WebRTC media and permission-gated microphone
-- [x] Tauri/Rust/React native owner dashboard, device list and evidence folder
-- [x] Optional person classifier with SHA256-verified externally installed ONNX
-- [x] Local owner-armed person incident events with bounded photo/MP4/siren
-- [x] Signed incident delivery, AES-GCM encrypted relay, FCM token and retry
-- [x] Android FCM opt-in, network-retry registration and foreground signed sync
-- [x] Validated GNSS/gpsd, durable offline last-seen, signed HTTPS receipt queue
-- [x] Deprecated unsafe legacy PIN/HTTP transport and one-click installer
-- [x] README original imagery, technical stack, café/restroom and recovery docs
-- [x] Python incident/relay/push regression test source
+- [x] Source: device-bound Ed25519 account enrollment and revocation.
+- [x] Source: email-verified customer registration with one-time, hashed, expiring email tokens.
+- [x] Source: bounded per-address verification/recovery email issuance and generic recovery responses.
+- [x] Source: one-use device enrollment invitation following email verification.
+- [x] Source: high-entropy offline recovery code; recovery requires email access, offline code and replacement-device Ed25519 proof.
+- [x] Source: successful recovery revokes all old phone keys/replay nonces/invitations and rotates the offline recovery code.
+- [x] Source: account closure removes customer email identity and outstanding email challenges while preserving minimal billing cancellation/financial tombstones.
+- [x] Source: mobile Settings exposes signup, verification, recovery and recovery-code rotation.
+- [x] Source: TLS-only SMTP adapter (STARTTLS or implicit TLS); feature fails closed with HTTP 503 when delivery is not provisioned.
+- [x] Source: Paddle signature validation, paid-period checks, signed device leases, customer portal URL validation, cancellation queue/retry and conservative refund/chargeback entitlement holds.
+- [x] Source: optional Android FCM token registration/durable retry design, encrypted token storage and generic incident hints.
+- [x] Source: paid relay policy validates device/account/plan/expiry against an independently pinned issuer. Default issuer pins remain blank and therefore deny paid access.
+- [ ] SMTP: configure a real provider; verify mailbox ownership, SPF/DKIM/DMARC, delivery, bounce handling, rate abuse, incident response and recovery on real devices.
+- [ ] Paddle: execute the full sandbox buyer lifecycle, including checkout, initial payment, renewals, failed payments, cancellation, refund, dispute/chargeback, webhook retries/out-of-order delivery and reconciliation against the merchant API.
+- [ ] Issuer: independently verify and provision the release Ed25519 public key in both desktop and mobile builds; test rotation/revocation and ensure the default/dev build remains free-only.
+- [ ] Mobile paid release: prove lease refresh, offline expiry, device limits, subscription changes and denied relay access on installed Android and iOS builds.
+- [ ] Notifications: real Firebase project/workload identity and Android FCM delivery/Doze/reboot acceptance. iOS currently provides generic local alerts from foreground signed incident checks; APNs/background remote push is not implemented or provisioned.
+- [ ] Detection: approve a properly licensed model; measure precision, recall, false positives/negatives and resource cost on consented representative scenes.
+- [ ] Real-device matrix: pairing, camera, photo/video, audio, GNSS, notification, sleep/wake, network changes, key loss/recovery, deletion and uninstall/reinstall on supported devices/OS versions.
+- [ ] Performance: capture real LAN/WAN camera/audio/control latency, ICE recovery, memory/CPU, battery/thermal behaviour and a 24-hour soak. See `docs/PERFORMANCE.md`; no measurements may be fabricated.
+- [ ] Security: execute secret scanning, SAST, dependency/provenance/SBOM review, adversarial protocol tests, OS credential-store/key-loss drills and an independent penetration test. Threat model is not a security certificate.
+- [ ] Distribution: sign Windows/macOS/Android/iOS release artifacts using owner-controlled production identities; notarize macOS; complete Apple/Google store, permission, privacy and data-safety declarations. Current Tauri jobs produce unsigned bundles.
+- [ ] Legal/operations: obtain jurisdiction-specific privacy/EULA review, third-party license review, customer support and incident-response runbooks, retention/deletion policy approval and backup/restore evidence.
+- [ ] Final approval: independent reviewer signs the exact commit's release acceptance report; run the full release verifier against the exact candidate; no critical/high unaccepted findings.
 
-## Stop-ship gates, not automatically passed
+A green CI pipeline proves only the automated checks actually run. It does not satisfy any unchecked external, physical-device, security, merchant, legal or distribution gate. The product remains **STOP-SHIP** until the required evidence is attached to one exact release candidate.
 
-- [ ] Integrated Python, Android, Rust, React and relay build/tests verified
-- [ ] Official Gradle wrapper jar/scripts and reviewed Node/Cargo locks
-- [ ] Real Windows/Mac/Linux bundles, release signatures and installers
-- [ ] Actual Android and laptop pairing/photo/video/audio/lock/siren trials
-- [ ] Licensed verified person model, real scenes, false positives, resource soak
-- [ ] Real Firebase project and FCM alert/refresh/offline/reboot delivery
-- [ ] Real GNSS receiver, cloud TLS, encrypted backup and recovery simulation
-- [x] Source: desktop audit/TLS private-key wrapping through the native OS credential store
-- [x] Source: authenticated chunked AES-GCM desktop evidence vault and legacy-media migration
-- [ ] Execute supported-OS keyring, encrypted-evidence, rotation, deletion and forensic acceptance
-- [ ] Secure media WAN/ICE/TURN and user-accessible key revocation verified
-- [x] Proprietary LICENSE for original source (not permission to commercially distribute)
-- [x] Isolated Paddle payment/subscription/adjustment/backend tests (21 passed locally)
-- [x] Source-only desktop license verification and gated paid remote services; hosted Paddle.js checkout launcher source
-- [ ] Native desktop checkout acceptance, Android/iOS paid entitlement enforcement and full customer account lifecycle
-- [ ] Merchant sandbox integration, subscription renewals, refunds/disputes and customer registration
-- [ ] Privacy/EULA, third-party licenses, live commerce, store policies and support approval
-- [ ] Long reliability, security and recovery testing; no open critical defects
-
-Merge to main as an engineering checkpoint only. No production semver release
-or statement of 100% security unless all gates are independently evidenced.
 
 ## Current migration checkpoint — 2026-11-14
 
@@ -168,7 +159,7 @@ The iPhone project is **source-integrated**, NOT certified installable.
 - [ ] Kotlin/Swift compiled builds, device tests, crash/power-loss tests, backup/restore, key loss/rotation and at-rest forensic review.
 - [x] Genuine npm, Cargo, CocoaPods and Python lockfiles generated on supported registry/toolchain hosts, validated and committed to the engineering branch.
 - [ ] APNs/iOS background push is not implemented or configured. iOS only has owner-enabled local alerts from signed foreground incident checks.
-- [ ] Account onboarding remains operator-invitation based; public email-verified registration and cross-device account recovery are not implemented.
+- [x] Historical 19 December checkpoint: account onboarding was operator-invitation based. Superseded on 20 December by source email-verified registration and dual-proof device recovery. Real SMTP and handset acceptance remain unchecked.
 - [ ] Mobile issuer trust anchor remains deliberately blank until the release issuer public key is independently verified and pinned in the customer build.
 - [ ] Paddle sandbox/production approval, merchant webhook acceptance, account/renewal/refund/cancellation acceptance, privacy/legal review and support operations.
 - [ ] Independent penetration test, performance/soak benchmarks, real Windows/macOS/Linux installer acceptance and signed release attestation.
