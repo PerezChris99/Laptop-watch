@@ -26,8 +26,11 @@ jobs:
           cache: pip
           cache-dependency-path: |
             desktop/src-python/pyproject.toml
+            desktop/src-python/requirements.lock
             services/billing/pyproject.toml
+            services/billing/requirements.lock
             services/location-relay/pyproject.toml
+            services/location-relay/requirements.lock
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
