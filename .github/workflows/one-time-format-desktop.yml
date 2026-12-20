@@ -1,0 +1,49 @@
+name: One-time desktop source formatting repair
+
+on:
+  push:
+    branches: ["work/prod-readiness-2026-12-20"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-format-repair-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  format:
+    if: github.actor != 'github-actions[bot]'
+    name: Format the four desktop UI files and verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+      - name: Install locked desktop dependencies
+        working-directory: desktop
+        run: npm ci
+      - name: Apply repository Prettier formatting
+        working-directory: desktop
+        run: npx prettier --write "src-ui/src/App.jsx" "src-ui/src/App.test.jsx" "src-ui/src/main.jsx" "src-ui/src/app.css"
+      - name: Verify formatting
+        working-directory: desktop
+        run: npm run format:check
+      - name: Commit formatting-only changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet; then
+            echo "Desktop UI formatting is already clean."
+            exit 0
+          fi
+          git add desktop/src-ui/src/App.jsx desktop/src-ui/src/App.test.jsx desktop/src-ui/src/main.jsx desktop/src-ui/src/app.css
+          git commit -m "style(desktop): apply Prettier formatting"
+          git fetch origin "${{ github.ref_name }}"
+          git rebase "origin/${{ github.ref_name }}"
+          git push origin "HEAD:${{ github.ref_name }}"
