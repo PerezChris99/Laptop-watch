@@ -40,7 +40,7 @@ def test_missing_samples_or_soak_is_blocked_not_assumed_to_pass():
     result = evaluate_document(document)
     assert result["release_performance_decision"] == "BLOCKED"
     assert "lock_wan_ms" in result["missing_or_insufficient"]
-    assert result["soak"]["status"] == "FAIL"
+    assert result["soak"]["status"] == "INSUFFICIENT_DURATION"
 
 
 def test_threshold_exceedance_fails_the_performance_gate():
