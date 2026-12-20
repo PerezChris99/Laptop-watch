@@ -84,6 +84,10 @@ import {
   forgetCommercialLicense,
   closeCommercialAccount,
   customerPortalUrl,
+  registerCustomerAccount,
+  verifyCustomerEmail,
+  requestAccountRecovery,
+  recoverCommercialAccount,
 } from './licensing/client.js';
 import { SignedClient } from './net/SignedClient.js';
 import { requestPairing, verifyApproval } from './pairing/pair.js';
@@ -132,6 +136,9 @@ export default function App() {
   const [accountId, setAccountId] = useState('');
   const [accountInput, setAccountInput] = useState('');
   const [invitation, setInvitation] = useState('');
+  const [emailInput, setEmailInput] = useState('');
+  const [emailToken, setEmailToken] = useState('');
+  const [recoveryCode, setRecoveryCode] = useState('');
   const [closeAccountConfirm, setCloseAccountConfirm] = useState('');
   const [paidLease, setPaidLease] = useState(null);
   const [pushEnabled, setPushEnabled] = useState(false);
@@ -1399,6 +1406,138 @@ export default function App() {
               ? paidLease.plan + ' until ' + new Date(paidLease.expires_at * 1000).toLocaleString()
               : 'Free / no verified paid entitlement'}
           </Text>
+          <TextInput
+            style={{
+              backgroundColor: c.surface,
+              borderWidth: 1,
+              borderColor: c.hairline,
+              borderRadius: 8,
+              color: c.ink,
+              padding: 12,
+              marginBottom: 8,
+            }}
+            value={emailInput}
+            onChangeText={setEmailInput}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="email-address"
+            accessibilityLabel="Customer email address for account registration or recovery"
+            placeholder="Your verified account email"
+          />
+          <SecondaryButton
+            title="Create customer account and send verification"
+            disabled={!emailInput.trim() || !billingInput.trim() || busy}
+            onPress={() =>
+              perform(async () => {
+                const billing = normalizeBillingUrl(billingInput.trim());
+                await registerCustomerAccount(emailInput.trim(), billing);
+                await setPreference('commercial_billing_host', billing);
+                setBillingHost(billing);
+                setNotice('Check your email for a one-time verification token. The token expires in 15 minutes.');
+              })
+            }
+          />
+          <TextInput
+            style={{
+              backgroundColor: c.surface,
+              borderWidth: 1,
+              borderColor: c.hairline,
+              borderRadius: 8,
+              color: c.ink,
+              padding: 12,
+              marginVertical: 8,
+            }}
+            value={emailToken}
+            onChangeText={setEmailToken}
+            autoCapitalize="none"
+            autoCorrect={false}
+            secureTextEntry
+            accessibilityLabel="One-time email verification or recovery token"
+            placeholder="One-time token from your email"
+          />
+          <SecondaryButton
+            title="Verify email and create account"
+            disabled={!emailToken.trim() || !billingInput.trim() || busy}
+            onPress={() =>
+              perform(async () => {
+                const billing = normalizeBillingUrl(billingInput.trim());
+                const created = await verifyCustomerEmail(emailToken.trim(), billing);
+                await Promise.all([
+                  setPreference('commercial_account', created.account_id),
+                  setPreference('commercial_billing_host', billing),
+                  setPreference('commercial_signed_lease', ''),
+                ]);
+                setAccountId(created.account_id);
+                setAccountInput(created.account_id);
+                setBillingHost(billing);
+                setInvitation(created.invite_code);
+                setRecoveryCode(created.recovery_code);
+                setEmailToken('');
+                setNotice('Email verified. Your one-time enrollment invitation is ready. Save the offline recovery code shown below.');
+              })
+            }
+          />
+          {recoveryCode ? (
+            <ConsentNotice>
+              Save this offline recovery code somewhere separate from your phone. It is shown only now and rotates after a successful account recovery: {recoveryCode}
+            </ConsentNotice>
+          ) : null}
+          <SecondaryButton
+            title="Send account recovery email"
+            disabled={!emailInput.trim() || !billingInput.trim() || busy}
+            onPress={() =>
+              perform(async () => {
+                const billing = normalizeBillingUrl(billingInput.trim());
+                await requestAccountRecovery(emailInput.trim(), billing);
+                setNotice('If the email belongs to a verified account, a recovery token and account ID will be sent. Your offline recovery code is also required.');
+              })
+            }
+          />
+          <TextInput
+            style={{
+              backgroundColor: c.surface,
+              borderWidth: 1,
+              borderColor: c.hairline,
+              borderRadius: 8,
+              color: c.ink,
+              padding: 12,
+              marginBottom: 8,
+            }}
+            value={recoveryCode}
+            onChangeText={setRecoveryCode}
+            autoCapitalize="none"
+            autoCorrect={false}
+            secureTextEntry
+            accessibilityLabel="Offline account recovery code"
+            placeholder="Offline recovery code"
+          />
+          <SecondaryButton
+            title="Recover account on this paired phone"
+            disabled={!paired?.approved || !accountInput.trim() || !emailToken.trim() || !recoveryCode.trim() || !billingInput.trim() || busy}
+            onPress={() =>
+              perform(async () => {
+                const billing = normalizeBillingUrl(billingInput.trim());
+                const account = accountInput.trim().toLowerCase();
+                if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(account))
+                  throw new Error('Enter the account ID included in the recovery email');
+                const replacement = await recoverCommercialAccount(
+                  paired, account, billing, emailToken.trim(), recoveryCode.trim(),
+                );
+                await Promise.all([
+                  setPreference('commercial_account', account),
+                  setPreference('commercial_billing_host', billing),
+                  setPreference('commercial_signed_lease', ''),
+                ]);
+                setAccountId(account);
+                setBillingHost(billing);
+                setEmailToken('');
+                setRecoveryCode(replacement);
+                setInvitation('');
+                setPaidLease(null);
+                setNotice('Recovery completed. All previous enrolled phone keys were revoked. Save the replacement recovery code.');
+              })
+            }
+          />
           <TextInput
             style={{
               backgroundColor: c.surface,
