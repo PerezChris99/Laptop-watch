@@ -164,8 +164,8 @@ def test_recovery_bad_code_counts_toward_five_attempt_limit(tmp_path):
             bad_code = enc(secrets.token_bytes(32))
             email_digest = hashlib.sha256(token.encode()).hexdigest()
             recovery_digest = hashlib.sha256(bad_code.encode()).hexdigest()
-            msg = (f"LW-RECOVER-1\n{account}\\n{device}\\n{pub}\\n"
-                   f"{timestamp}\\n{nonce}\\n{email_digest}\\n{recovery_digest}\\n").encode()
+            msg = (f"LW-RECOVER-1\n{account}\n{device}\n{pub}\n"
+                   f"{timestamp}\n{nonce}\n{email_digest}\n{recovery_digest}\n").encode()
             result = client.post("/v1/accounts/complete-recovery", json={
                 "account_id": account, "device_id": device, "public_key": pub,
                 "email_token": token, "recovery_code": bad_code,
