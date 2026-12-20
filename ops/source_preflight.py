@@ -135,6 +135,31 @@ def native_contract() -> None:
             '"/api/evidence/list"', '"/api/location/history"',
             '"/api/webrtc/offer"', '"/api/config/person-monitor"',
         ),
+        "desktop/src-python/laptopwatch/tracking.py": (
+            "retention_days: int = 30", "def purge_expired", "self.purge_expired",
+        ),
+        "desktop/src-python/laptopwatch/incidents.py": (
+            "def purge_expired", "self.purge_expired",
+        ),
+        "desktop/src-python/laptopwatch/retention.py": (
+            "class RetentionWorker", "last_success_at", "purge_expired",
+        ),
+        "desktop/src-python/laptopwatch/cli.py": (
+            "--location-retention-days", "--incident-retention-days",
+            "RetentionWorker(retention_stores)", "retention_worker.start()",
+        ),
+        "desktop/src-python/tests/test_tracking.py": (
+            "test_local_location_retention_purges_expired_rows_and_pending_queue",
+            "test_local_location_retention_rejects_invalid_values",
+        ),
+        "desktop/src-python/tests/test_retention.py": (
+            "test_incident_retention_expires_records_on_access_and_explicit_purge",
+            "test_incident_retention_rejects_invalid_values",
+        ),
+        "desktop/src-python/tests/test_retention_worker.py": (
+            "test_retention_worker_runs_periodically_and_stops",
+            "test_retention_worker_records_cleanup_errors_without_crashing",
+        ),
         "desktop/src-tauri/src/main.rs": (
             "LAPTOPWATCH_OWNER_BEARER", "authenticated_health_probe",
             "restart_delay", "tauri_plugin_single_instance",
