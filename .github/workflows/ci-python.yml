@@ -34,21 +34,30 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install hash-locked project dependencies
+      - name: Create isolated hash-locked Python test environments
+        shell: bash
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install --require-hashes -r desktop/src-python/requirements.lock
-          python -m pip install --no-deps -e desktop/src-python
-          python -m pip install --require-hashes -r services/billing/requirements.lock
-          python -m pip install --no-deps -e services/billing
-          python -m pip install --require-hashes -r services/location-relay/requirements.lock
-          python -m pip install --no-deps -e services/location-relay
+          python -m venv "$RUNNER_TEMP/lw-desktop"
+          python -m venv "$RUNNER_TEMP/lw-billing"
+          python -m venv "$RUNNER_TEMP/lw-relay"
+          "$RUNNER_TEMP/lw-desktop/bin/python" -m pip install --require-hashes -r desktop/src-python/requirements.lock
+          "$RUNNER_TEMP/lw-billing/bin/python" -m pip install --require-hashes -r services/billing/requirements.lock
+          "$RUNNER_TEMP/lw-relay/bin/python" -m pip install --require-hashes -r services/location-relay/requirements.lock
       - name: Python syntax compilation
         run: |
           python -m compileall -q ops desktop/src-python services/billing services/location-relay
-      - name: Run all Python test suites
+      - name: Run desktop engine and release-operations tests
+        shell: bash
         run: |
-          python -m pytest -q             desktop/src-python/tests             services/billing/tests             services/location-relay/tests             ops/tests
+          PYTHONPATH=desktop/src-python "$RUNNER_TEMP/lw-desktop/bin/python" -m pytest -q desktop/src-python/tests ops/tests
+      - name: Run billing service tests in isolated environment
+        shell: bash
+        run: |
+          PYTHONPATH=desktop/src-python:services/billing "$RUNNER_TEMP/lw-billing/bin/python" -m pytest -q services/billing/tests
+      - name: Run location relay tests in isolated environment
+        shell: bash
+        run: |
+          PYTHONPATH=desktop/src-python:services/location-relay "$RUNNER_TEMP/lw-relay/bin/python" -m pytest -q services/location-relay/tests
       - name: iOS source and privacy audit
         run: python ops/ios_source_audit.py
       - name: Cross-project source preflight

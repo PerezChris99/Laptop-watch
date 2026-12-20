@@ -35,8 +35,7 @@ jobs:
             libayatana-appindicator3-dev librsvg2-dev libxdo-dev
       - name: Build required Python sidecar resource
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -e "./desktop/src-python[media,discovery,release]"
+          python -m pip install --require-hashes -r desktop/src-python/requirements.lock
           python desktop/scripts/prepare_sidecar.py
       - name: Require committed Rust dependency lock
         working-directory: desktop/src-tauri

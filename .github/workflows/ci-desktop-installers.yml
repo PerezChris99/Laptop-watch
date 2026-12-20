@@ -43,9 +43,7 @@ jobs:
             libayatana-appindicator3-dev librsvg2-dev libxdo-dev
       - name: Install hash-locked desktop sidecar dependencies
         run: |
-          python -m pip install --upgrade pip
           python -m pip install --require-hashes -r desktop/src-python/requirements.lock
-          python -m pip install --no-deps -e desktop/src-python
       - name: Build platform-native Python sidecar and icons
         run: python desktop/scripts/prepare_sidecar.py
       - name: Install locked desktop dependencies
