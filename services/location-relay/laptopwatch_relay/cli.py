@@ -27,9 +27,16 @@ def main(argv=None):
     serve=subs.add_parser("serve")
     serve.add_argument("--port",type=int,default=8080)
     args=parser.parse_args(argv)
+    raw_location_retention = os.environ.get("LW_RELAY_LOCATION_RETENTION_DAYS", "30").strip()
+    try:
+        location_retention_days = int(raw_location_retention)
+    except ValueError:
+        parser.error("LW_RELAY_LOCATION_RETENTION_DAYS must be an integer from 1 to 365")
+    if not 1 <= location_retention_days <= 365:
+        parser.error("LW_RELAY_LOCATION_RETENTION_DAYS must be an integer from 1 to 365")
     args.data_dir.mkdir(mode=0o700,parents=True,exist_ok=True)
     registry=PairingRegistry(args.data_dir / "devices.sqlite")
-    storage=RelayStore(args.data_dir / "location.sqlite")
+    storage=RelayStore(args.data_dir / "location.sqlite", retention_days=location_retention_days)
     try:
         if args.command=="enroll":
             key=unb64url(args.key_b64url,32)
