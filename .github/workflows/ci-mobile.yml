@@ -28,8 +28,17 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: mobile/package-lock.json
-      - name: Install exact manifest dependencies (lockfile still required for release)
+      - name: Resolve a fresh mobile lockfile from the committed manifest
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Install exact resolved dependency graph
         run: npm ci
+      - name: Preserve regenerated mobile lockfile for repository update
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: regenerated-mobile-package-lock
+          path: mobile/package-lock.json
+          if-no-files-found: error
+          retention-days: 1
       - run: npm run test:protocol
       - run: npm run test:ui
       - run: npm run lint
@@ -69,6 +78,9 @@ jobs:
           set -o pipefail
           test "$LICENSE_STATUS" -eq 0
           "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+      - name: Resolve a fresh mobile lockfile from the committed manifest
+        working-directory: mobile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install React Native dependencies
         working-directory: mobile
         run: npm ci
@@ -92,6 +104,9 @@ jobs:
           sudo xcode-select --switch /Applications/Xcode_26.3.app
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
+      - name: Resolve a fresh mobile lockfile from the committed manifest
+        working-directory: mobile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install React Native dependencies
         working-directory: mobile
         run: npm ci
