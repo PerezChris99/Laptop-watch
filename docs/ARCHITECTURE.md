@@ -28,17 +28,18 @@ flowchart TB
 
 **Trust boundaries:** Android/iOS mobile device, user-owned desktop OS and
 paired private LAN. The optional owner relay handles signed encrypted
-location/incident metadata only; it is not a WebRTC signalling server or
-media relay. The user must see and authorize camera/microphone capture.
-Pairing is explicitly approved on the laptop.
+location/incident metadata only. It is not a WebRTC signaling server or media
+relay. The user must see and authorize camera/microphone capture. Pairing is
+explicitly approved on the laptop.
 
-**Current shipped network scope:** phone-to-laptop controls and live media are
-LAN-only. The native mobile transport enforces private IPv4 endpoints; the
-mobile peer connection currently has no STUN/TURN configuration. WAN live
-video, intercom and remote control require additional authenticated signalling,
-remote candidate exchange, TURN credential lifecycle and phone-side code, in
-addition to external services. The optional metadata relay does not supply
-those paths.
+**Shipped network scope:** live phone controls, discovery and WebRTC media are
+LAN-only. The native mobile control transport restricts paired laptop endpoints
+to private IPv4 addresses; the mobile peer connection currently has an empty
+ICE-server list. WAN live media, intercom and remote controls are not delivered
+by the current implementation. They require additional authenticated signaling,
+WAN-capable peer discovery, TURN credential handling and mobile/desktop code,
+as well as separately provisioned infrastructure. The optional metadata relay
+does not provide those paths.
 
 ## ADR-001: WebRTC for real-time video and intercom — accepted / target
 
@@ -50,12 +51,12 @@ ICE and congestion control. A WAN deployment would use TURN only when direct
 candidates fail. Keep REST for lock/alarm/status/config and still-frame
 emergency fallback, never for continuous media.
 
-**Current implementation boundary:** the mobile peer connection has no
-configured STUN/TURN servers and the paired HTTPS control transport is
-private-LAN-only. The desktop WebRTC engine alone does not complete WAN
-operation. Treat WAN live media/intercom as unimplemented until the
-authenticated signalling, remote candidate exchange, TURN credential lifecycle
-and phone-side path are built and tested.
+**Current implementation boundary:** the mobile client currently configures no
+STUN/TURN servers and the paired HTTPS control transport is private-LAN-only.
+The desktop WebRTC engine alone does not complete WAN operation. Treat WAN
+media and intercom as unimplemented until the authenticated signaling, remote
+candidate exchange, TURN credential lifecycle and phone-side path are built
+and tested.
 
 **Decision constraints:** negotiate H.264/VP8 according to device support; measure actual negotiated codec and encode path (avoid assuming aiortc automatically uses hardware acceleration). On capture set buffer size to one where the camera backend supports it, discard stale frames, explicitly release camera when disarmed. After 5s failed ICE negotiation, show labeled still-image fallback. Validate fallback security with pinned TLS, not anonymous HTTP.
 
@@ -78,10 +79,11 @@ and phone-side path are built and tested.
 **Current LAN implementation:** desktop advertises `_laptopwatch._tcp.local`
 (id, version, name, fingerprint); Android uses `NsdManager`. After pairing,
 the phone confirms the pinned laptop endpoint and uses LAN host candidates.
-The documented STUN server-reflexive and TURN path remains a future WAN
-design, not an accepted current capability. Never infer WAN/LAN solely from
-IP ranges. Network callback and ICE restart behaviour still require physical
-network-handoff acceptance.
+The current mobile connection has no STUN/TURN configuration. The documented
+STUN server-reflexive and TURN path remains a future WAN design, not an
+accepted current capability. Never infer WAN/LAN solely from IP ranges.
+Network callbacks and ICE restart behaviour still require physical network
+handoff acceptance.
 
 **Acceptance:** Wi-Fi 2.4/5GHz, mobile CGNAT, symmetric NAT, Wi-Fi→cellular handoff; 2s ICE restart recovery measured.
 
@@ -126,8 +128,8 @@ Release boundaries:
 - Direct LAN can be HTTP only for an initial *explicitly insecure and developer-only* compatibility mode; production camera and controls require authenticated encrypted transport.
 - Android 15+ limits `dataSync` foreground service time to six hours per 24 hours in the background. Rework continuous monitoring and notifications; do not rename foreground service type just to evade platform policy: https://developer.android.com/develop/background-work/services/fgs/timeout
 - Client-only zero-cloud marketing must be reevaluated if relay, signaling, payments, licensing, push, or analytics providers are deployed. Data flow statements must match actual deployments.
-- Android `minSdkVersion=26` (Android 8.0) is aligned with the documented
-  minimum. Physical devices at the minimum API and newer still require
+- Android `minSdkVersion=26` (Android 8.0) is now aligned with the README
+  claim. Physical devices at the minimum supported API and newer still need
   acceptance testing.
 
 ## Overhaul checkpoints — 2026-11-14 (not production accepted)
@@ -138,15 +140,15 @@ single-instance and five-crash/60-second backoff logic, with a generation
 fence to prevent stale monitors clearing a replacement process. The design
 is **uncompiled/unverified** until cargo/native device tests pass.
 
-**Owner health channel — implemented in source; native acceptance pending:**
-Rust generates a random per-launch secret and passes it only through the
-sidecar child environment. The Python owner-health listener is loopback-only,
-requires the per-launch bearer, limits routes to health and a narrowly scoped
-evidence-retention purge, and returns a nonce-bound HMAC proof. The Rust
-desktop shell verifies that proof before treating the sidecar as healthy.
-This is separate from phone control, which continues to use the paired
-Ed25519/TLS gateway. Windows/macOS/Linux port-race, spoofing and lifecycle
-acceptance remains required.
+**Owner health channel — implemented in source, native acceptance pending:**
+Rust creates a random 32-byte secret for each sidecar launch and passes it
+only through the child process environment. The Python owner-health listener
+is loopback-only, requires the per-launch bearer, limits its routes to health
+and a narrowly scoped evidence-retention purge, and returns a nonce-bound
+HMAC proof. The Rust desktop shell verifies that proof before treating the
+sidecar as healthy. This is distinct from phone control, which continues to
+use the paired Ed25519/TLS gateway. Windows/macOS/Linux process, port-race,
+spoofing and lifecycle acceptance is still required.
 
 **Signed audit UI:** Local history is served via Tauri IPC calling
 `laptopwatch audit-history`, which verifies the whole Ed25519 chained log
@@ -174,9 +176,9 @@ security/recovery as externally verified. See `docs/DEFECTS.md`.
 
 ```text
 Android RN JS UI / native Kotlin                 iOS RN JS UI / native Swift
-   | QR camera + owner approved Ed25519 pairing      | QR + Keychain + pinning
-   | native pinned OkHttp / signed LW1               | native pinned URLSession / LW1
-   +--------------- paired private LAN ------------+
+   | QR + owner-approved Ed25519 pairing              | QR + Keychain + pinning
+   | native pinned OkHttp / signed LW1                 | native pinned URLSession / LW1
+   +--------------- paired private LAN --------------+
                                |
                   Python HTTPS port 8765
              SignedRequestVerifier/replay cache

@@ -274,22 +274,20 @@ success. Physical device, signing, provider, legal and independent security
 acceptance remain separate release gates.
 
 
-## 20 December 2026 — verified CI and current capability limits
+## 20 December 2026 — dependency/security and network capability update
 
-The latest `main` CI runs have passed Python/service tests, desktop UI,
-Rust formatting/tests/Clippy/Linux compile, Android release compilation,
-iOS simulator compilation and unsigned Windows/macOS/Linux Tauri bundles.
-The npm audit workflow enforces high/critical full-tree and moderate-or-higher
-production findings.
+Use `npm ci` for both JavaScript projects; do not regenerate locks during a
+normal build. The current locked dependency graphs were regenerated on a
+network-connected GitHub runner using npm 11.21.1 and validated by the
+repository's lock validator. A dedicated remediation run passed mobile and
+desktop clean installs, tests, lint, formatting, type checks and desktop
+production build. Its full and production npm audits reported zero findings
+for both graphs. Re-run the audit workflow on each release candidate.
 
-The latest audit reports zero findings in the complete desktop graph and
-zero in its production graph; the mobile production graph also has zero
-findings. The mobile full graph still has 19 moderate development/test
-advisories, principally in the React Native Jest preset and Jest transform/
-coverage dependencies. Do not report that full mobile dev graph as clean.
-
-The current mobile transport and WebRTC configuration are LAN-only. The
-optional owner relay carries signed encrypted location/incident metadata and
-Android FCM hints; it is not an SDP signalling or media relay. WAN video,
-intercom and remote control require more source implementation in addition
-to STUN/TURN/signalling infrastructure.
+Current phone control and live WebRTC media are LAN-only. The optional owner
+relay carries signed encrypted location/incident metadata and Android FCM
+hints only. It does not relay SDP, live video, audio or control commands.
+WAN live media/intercom/remote control requires additional source implementation
+for authenticated signaling, WAN peer connectivity and TURN credentials, plus
+the separately provisioned remote services. Do not treat that feature as
+"infrastructure only".

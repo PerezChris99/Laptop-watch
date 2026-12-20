@@ -181,8 +181,9 @@ No tests, build results or performance data are claimed as passed.
 
 ## 20 December 2026 — reproducible-build and CI hardening checkpoint
 
-**Active engineering branch:** `work/prod-readiness-2026-12-20`. The `main`
-release baseline has not been modified.
+**Engineering baseline:** the owner merged the readiness work to `main`.
+The dependency-security follow-up is being completed on
+`fix/dependency-security-2026-12-20` before its review/merge.
 
 Source/build-system changes now include:
 - Seven registry/tool-generated dependency locks committed on the engineering
@@ -216,58 +217,43 @@ source revision. The desktop/mobile Prettier verification steps passed in
 the dedicated formatter job. These are distinct checks; a fresh complete CI
 run on the final formatted branch head is still required.
 
-**Still STOP-SHIP:** no current, final-revision green result is yet recorded
-for Android release compilation, iOS simulator compilation, Rust tests and
-clippy, complete desktop UI checks and the three-platform Tauri installer
-matrix. Physical device acceptance, actual signed installers, merchant
-sandbox, external relay/FCM/TURN/GNSS provisioning, trusted issuer and
-release-approver keys, independent security review, legal approvals and
-performance/soak evidence remain outstanding.
+**Remaining STOP-SHIP gates:** physical Android/iOS/laptop acceptance;
+signed/notarised installers and store submissions; actual Paddle sandbox and
+production acceptance; external relay, Firebase, TURN and GNSS provisioning;
+independently provisioned issuer/release-approver keys; public account
+registration/recovery decision; independent security/privacy review; legal
+approval; recovery drills; performance/24-hour soak evidence. WAN live media
+and WAN remote control are additional source features, not merely deployment
+tasks, and are not part of the current LAN-only implementation.
 
 This checkpoint does not authorize sale, store submission or distribution.
 
 
-## 20 December 2026 — current main verification and remaining gates
+## 20 December 2026 — dependency security and scope checkpoint
 
-The repository owner merged PR #53, which synchronised the patched npm
-manifests and lockfiles and enabled a permanent npm dependency audit workflow
-on `main` and `perez`.
+The owner has merged the initial reproducible-build and CI hardening work to
+`main`. The dependency-security follow-up branch upgrades the affected direct
+packages and regenerates both npm lockfiles from clean registry resolution.
+It retains compatible Jest/React Native preset components and uses npm 11.21.1
+for lock generation because the previous npm 10 resolver hit an Arborist
+peer-graph crash.
 
-**Observed GitHub Actions results on the current main revision:**
-- Python desktop, billing, relay and release-operations tests: PASS.
-- Desktop UI tests, lint, JavaScript checks, formatting and Vite build: PASS.
-- Rust formatting, unit tests, Clippy and Linux compile: PASS.
-- Android release compilation and unit tests: PASS.
-- iOS simulator compilation: PASS.
-- Unsigned Tauri bundle builds: Windows, macOS and Linux PASS.
-- npm security policy: PASS.
+The remediation workflow passed:
+- Clean mobile and desktop `npm ci` installations.
+- Mobile protocol/UI tests, lint, checkJs and formatting.
+- Desktop UI tests, lint, checkJs, formatting and production bundle.
+- Genuine npm lock validation.
+- Full and production-only npm audit for both projects.
 
-**npm audit detail:** the desktop full dependency graph and production graph
-report zero findings. The mobile production graph reports zero findings;
-the mobile full graph reports 19 moderate advisories in development/test
-dependencies, principally the current React Native Jest preset and its Jest
-transform/coverage chain. The policy currently blocks high/critical full-tree
-issues and moderate-or-higher production issues. Do not describe the entire
-mobile development graph as vulnerability-free.
+**Observed npm audit result:** zero low/moderate/high/critical findings in
+both complete locked graphs (mobile and desktop), and zero in both production
+graphs. The lock/audit report is retained as a GitHub Actions artifact.
 
-**Source/product gaps still outstanding:**
-- WAN live media, WAN intercom and WAN remote control are not implemented.
-  The native mobile control path is private-LAN-only and the mobile peer
-  connection has no STUN/TURN configuration. The optional location/incident
-  relay carries metadata and Android FCM hints only. WAN needs additional
-  application code as well as provisioned infrastructure.
-- iOS background APNs push is not implemented; iOS notifications are
-  foreground-only local alerts after verified incidents.
-- Commercial account creation and device enrollment remain operator-invitation
-  based; self-service registration, email verification and account recovery
-  are not implemented.
-- The mobile trusted licence issuer key remains blank until an independently
-  verified public key is pinned in a signed customer build.
+This does not certify Python/Cargo/Gradle/Pods as vulnerability-free; their
+separate lock and supply-chain audits remain required. CI on the exact final
+dependency commit must complete before the dependency remediation is accepted.
 
-**Remaining external and acceptance gates:** physical Android/iOS/laptop
-testing; install/update/uninstall and recovery drills; signed/notarised
-installers and store acceptance; real Paddle sandbox/production acceptance;
-owner relay, Firebase, GNSS hardware and licensed detection model provisioning;
-independent penetration/privacy assessment; legal and data-retention approval;
-24-hour performance/battery/thermal measurements. The performance register
-still marks physical measurements as NOT MEASURED.
+The shipped network scope is also clarified: paired phone controls and live
+WebRTC media remain private-LAN-only. The optional relay handles signed
+encrypted location/incident metadata and Android FCM hints; it does not
+provide WAN signalling, video, audio or remote control.

@@ -106,19 +106,19 @@ Android/iOS release acceptance. See
 [iPhone release instructions](IOS_IPHONE_INSTALLATION.md).
 
 
-## 20 December 2026 — automated build evidence and network scope
+## 20 December 2026 — build and network scope clarification
 
-Current `main` CI passes Python/service suites, mobile JavaScript checks,
-Android release compilation, iOS simulator compilation, desktop UI, Rust
-format/tests/Clippy and unsigned Windows/macOS/Linux Tauri bundles. This is
-automated compile/test evidence only, not physical parity or release approval.
+Automated CI now demonstrates successful Python/service tests, mobile
+JavaScript tests, Android release compilation, iOS simulator compilation,
+desktop UI and Rust checks, and unsigned Windows/macOS/Linux Tauri bundle
+creation. The mobile and desktop npm dependency graphs are locked and the
+full npm audits report zero findings. These results do not imply that
+physical-device parity, at-rest key recovery, installer installation/update,
+or performance have been accepted.
 
-The paired mobile control transport is private-LAN-only and the mobile WebRTC
-peer connection has no STUN/TURN configuration. The optional HTTPS relay
+**Current network scope:** mobile pinned control transport is private-LAN-only;
+mobile WebRTC has no STUN/TURN configuration. The optional HTTPS relay
 transfers signed encrypted location/incident metadata and Android FCM hints
-only. WAN live media, intercom and remote controls are not implemented in the
-current client.
-
-Still requires physical Android/iOS/laptop acceptance, real camera/MP4/WebRTC/
-audio, pin/replay/permission/key-recovery tests, GNSS/FCM provider testing,
-independent security review and performance/24-hour soak evidence.
+only. WAN live media, WAN intercom and remote control are not implemented.
+The architecture documents the intended future WAN path separately from
+shipped capability.
