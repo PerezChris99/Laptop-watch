@@ -242,6 +242,23 @@ an independently signed manifest from an audited approver it remains BLOCKED.
 The manifest must match the exact clean Git revision, include all eight
 hashed evidence reports, and remain within its limited validity.
 
-The required genuine registry-generated npm, Cargo, CocoaPods and Python uv
-locks are still missing. Source code for their generation/checks is complete,
-but no false hashes or fabricated lockfiles were committed.
+On the 20 December 2026 engineering branch, seven genuine registry/tool-generated npm, Cargo, CocoaPods and SHA-256 Python lockfiles have been committed and accepted by the repository's validators. The CI pipeline now consumes those files using clean locked installs. This is reproducible dependency resolution, not a completed vulnerability, licence or supplier trust audit.
+
+
+## 20 December 2026 — current branch status
+
+The completion work is being carried out on
+`work/prod-readiness-2026-12-20`; do not confuse it with the unchanged
+`main` release baseline.
+
+All seven generated lockfiles are present and validated. The CI action
+references are pinned to immutable SHAs, Rust is pinned to 1.100.1, Python
+service tests use isolated hash-locked environments, formatting checks are
+non-mutating, and an unsigned Tauri build matrix covers Windows, macOS and
+Linux.
+
+The final full CI run must be performed after the formatting-only commit.
+Do not mark the Android release, iOS simulator, Rust, Tauri platform builds
+or native runtime as passed until the final commit's individual jobs report
+success. Physical device, signing, provider, legal and independent security
+acceptance remain separate release gates.

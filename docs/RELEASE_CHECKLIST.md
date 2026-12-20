@@ -1,6 +1,6 @@
 # LaptopWatch — verified-release checklist
 
-**November 14, 2026: source integration only, NOT a signed or sale-ready release.**
+**Updated 20 December 2026: engineering completion branch only; NOT a signed or sale-ready release.**
 
 ## Source implementation
 
@@ -98,7 +98,8 @@ Current authoritative record: `docs/PARITY.md`,
 - [x] Source: persisted merchant-cancellation obligations and retries
 - [x] Source: mobile signed permanent account closure confirmation
 - [ ] Live Paddle sandbox subscription, cancellation, refund and retry tests
-- [ ] Genuine reviewed npm/Cargo/Pod locks and full integrated builds
+- [x] Genuine generated npm/Cargo/Pod and SHA-256 Python dependency locks committed on the engineering branch; lock validators passed
+- [ ] Full integrated builds using those locks
 - [ ] Physical Android/iOS/laptop acceptance, pen test and signed installers
 - [ ] GNSS/FCM/TURN infrastructure, performance and legal approvals
 
@@ -163,9 +164,9 @@ The iPhone project is **source-integrated**, NOT certified installable.
 - [x] Native bridge source and JavaScript lifecycle wiring for preview cleanup; source-level regression tests added.
 - [x] React Native mobile signed-lease verifier and customer portal URL allowlist; signed device-bound subscription portal access and owner-confirmed account closure.
 - [x] GitHub Actions workflows added for Python/service tests, mobile JS/lint/type tests, Android compilation/unit tests, iOS simulator compilation, desktop UI and Rust test/clippy checks.
-- [ ] GitHub Actions results: not yet observed on this branch; no green result is claimed.
+- [ ] Complete CI green on the final formatted branch head; earlier Python and formatter jobs passed, but the native and installer matrix is not yet accepted.
 - [ ] Kotlin/Swift compiled builds, device tests, crash/power-loss tests, backup/restore, key loss/rotation and at-rest forensic review.
-- [ ] Genuine npm, Cargo, CocoaPods and Python lockfiles must be generated on supported registry/toolchain hosts, reviewed and committed.
+- [x] Genuine npm, Cargo, CocoaPods and Python lockfiles generated on supported registry/toolchain hosts, validated and committed to the engineering branch.
 - [ ] APNs/iOS background push is not implemented or configured. iOS only has owner-enabled local alerts from signed foreground incident checks.
 - [ ] Account onboarding remains operator-invitation based; public email-verified registration and cross-device account recovery are not implemented.
 - [ ] Mobile issuer trust anchor remains deliberately blank until the release issuer public key is independently verified and pinned in the customer build.
@@ -173,3 +174,26 @@ The iPhone project is **source-integrated**, NOT certified installable.
 - [ ] Independent penetration test, performance/soak benchmarks, real Windows/macOS/Linux installer acceptance and signed release attestation.
 
 This checkpoint records source changes only. It does not supersede STOP-SHIP.
+
+
+## 20 December 2026 — reproducible build checkpoint
+
+- [x] Seven authentic dependency lockfiles generated on a network-connected
+  macOS runner and accepted by the repository's lock validators.
+- [x] CI definitions updated to use npm ci, locked CocoaPods, Cargo --locked,
+  and hash-locked Python requirements in separate service environments.
+- [x] GitHub Actions action references pinned to immutable SHAs; Rust
+  toolchain pinned to 1.100.1.
+- [x] Desktop and mobile Prettier repairs completed and verified; normal
+  formatting checks remain read-only.
+- [x] iOS storyboard source preflight and regression tests added.
+- [x] Cross-platform unsigned desktop Tauri bundle matrix added.
+- [ ] Fresh full CI pass on the final formatted revision, including Android
+  release, iOS simulator, Rust, desktop UI and Windows/macOS/Linux bundles.
+- [ ] Install, update, uninstall, physical device, camera/media, replay,
+  recovery, security, performance and 24-hour soak acceptance.
+- [ ] Signed installers, verified issuer/release-approver pins, merchant
+  approval, external services, privacy/legal approval and release attestation.
+
+**Release remains STOP-SHIP.** Lockfile validation and passing source tests
+do not certify compiled native apps, shipped installers or real-world safety.
