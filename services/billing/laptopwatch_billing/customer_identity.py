@@ -108,6 +108,17 @@ class CustomerIdentityStore:
                 (digest, email, account_id, purpose, now, now + 900))
         return token
 
+    def challenge_account_id(self, token: str, now: int) -> str | None:
+        try:
+            digest = _token_hash(token)
+        except (AttributeError, UnicodeEncodeError):
+            return None
+        with self.store.lock:
+            row = self.store.db.execute("""SELECT account_id FROM account_email_challenges
+                WHERE token_hash=? AND purpose='recover_account' AND consumed_at IS NULL
+                AND expires_at>? AND attempts<5""", (digest, now)).fetchone()
+        return row["account_id"] if row else None
+
     def discard_challenge(self, token: str) -> None:
         try:
             digest = _token_hash(token)
