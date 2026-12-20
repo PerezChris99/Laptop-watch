@@ -59,12 +59,10 @@ android {
     }
     sourceSets {
         main {
-            java {
-                // The optional Firebase service is not compiled into default builds.
-                if (!laptopwatchFcmEnabled) {
-                    exclude "**/LaptopWatchFcmService.kt"
-                    exclude "**/LaptopWatchPushModule.kt"
-                }
+            // FCM sources live outside the default source root and are added
+            // only when the owner supplied Firebase configuration.
+            if (laptopwatchFcmEnabled) {
+                java.srcDir("src/fcm/java")
             }
         }
     }
