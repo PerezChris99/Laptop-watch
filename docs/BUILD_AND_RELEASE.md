@@ -178,6 +178,19 @@ commercial accounts and live operational acceptance. Source commits,
 documentation and a mock test suite do not meet that standard.
 
 
+## Local metadata retention
+
+The desktop service accepts `--location-retention-days N` and
+`--incident-retention-days N` (1–365; default 30). The service removes expired
+local GNSS and verified-incident metadata at startup, on access/ingestion and
+hourly while the service is running. The worker reports cleanup failures to
+the application log. These settings do not delete local photos/videos;
+evidence retention remains an explicit owner action:
+`laptopwatch purge-evidence --retention-days N`. Relay retention is configured
+separately using `LW_RELAY_LOCATION_RETENTION_DAYS` and
+`LW_RELAY_INCIDENT_RETENTION_DAYS`. Off-host backups must have their own
+rotation/deletion policy.
+
 ## Paid mobile build key gate
 
 Free/development builds retain blank commercial issuer trust anchors and deny paid features. A paid Android release must explicitly set
