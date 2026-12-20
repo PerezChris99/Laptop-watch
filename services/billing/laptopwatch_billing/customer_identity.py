@@ -179,7 +179,7 @@ class CustomerIdentityStore:
         Ed25519PublicKey.from_public_bytes(public_key)
         recovery_message = (
             f"LW-RECOVER-1\n{account_id}\n{device_id}\n{enc(public_key)}\n"
-            f"{timestamp}\\n{nonce}\\n{token_digest}\\n{recovery_digest}\\n"
+            f"{timestamp}\n{nonce}\n{token_digest}\n{recovery_digest}\n"
         ).encode("ascii")
         replacement_code = self._new_token()
         rejected = False
