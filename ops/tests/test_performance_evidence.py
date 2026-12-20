@@ -1,4 +1,7 @@
-from ops.performance_evidence import MIN_SAMPLES, SOAK_MS, TARGETS, evaluate_document
+import hashlib
+import json
+
+from ops.performance_evidence import MIN_SAMPLES, SOAK_MS, TARGETS, evaluate_document, main
 
 
 def valid_evidence():
@@ -74,3 +77,40 @@ def test_non_finite_samples_are_rejected():
     result = evaluate_document(document)
     assert result["release_performance_decision"] == "INVALID"
     assert result["metrics"]["lock_lan_ms"]["status"] == "INVALID"
+
+
+
+def test_cli_verifies_original_raw_log_hash_before_reporting(tmp_path):
+    raw_log = tmp_path / "device-measurements.log"
+    raw_log.write_bytes(b"physical device measurements\\n")
+    evidence = valid_evidence()
+    evidence["raw_log_sha256"] = hashlib.sha256(raw_log.read_bytes()).hexdigest()
+    evidence_path = tmp_path / "evidence.json"
+    evidence_path.write_text(json.dumps(evidence), encoding="utf-8")
+    output_path = tmp_path / "report.json"
+
+    assert main([
+        "--input", str(evidence_path),
+        "--raw-log", str(raw_log),
+        "--output", str(output_path),
+    ]) == 0
+    report = json.loads(output_path.read_text(encoding="utf-8"))
+    assert report["release_performance_decision"] == "PASS"
+
+    evidence["raw_log_sha256"] = "0" * 64
+    evidence_path.write_text(json.dumps(evidence), encoding="utf-8")
+    assert main([
+        "--input", str(evidence_path),
+        "--raw-log", str(raw_log),
+        "--output", str(output_path),
+    ]) == 2
+
+
+def test_cli_blocks_when_original_raw_log_is_missing(tmp_path):
+    evidence = valid_evidence()
+    evidence_path = tmp_path / "evidence.json"
+    evidence_path.write_text(json.dumps(evidence), encoding="utf-8")
+    assert main([
+        "--input", str(evidence_path),
+        "--raw-log", str(tmp_path / "missing.log"),
+    ]) == 2
