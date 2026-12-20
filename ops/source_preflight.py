@@ -338,7 +338,15 @@ def design_and_python() -> None:
         "retention_days", "purge_expired",
     ))
     require_file("services/location-relay/laptopwatch_relay/cli.py", (
-        "LW_RELAY_INCIDENT_RETENTION_DAYS", "retention_days=retention_days",
+        "LW_RELAY_INCIDENT_RETENTION_DAYS", "LW_RELAY_LOCATION_RETENTION_DAYS",
+        "retention_days=retention_days", "retention_days=location_retention_days",
+    ))
+    require_file("services/location-relay/laptopwatch_relay/app.py", (
+        "def purge_expired", "Location retention must be between 1 and 365 days",
+    ))
+    require_file("services/location-relay/tests/test_relay.py", (
+        "test_location_retention_purges_expired_encrypted_history",
+        "test_location_retention_rejects_unsafe_configuration",
     ))
     require_file("services/location-relay/tests/test_incident_push.py", (
         "test_incident_retention_is_configurable_and_purges_delivery_rows",
