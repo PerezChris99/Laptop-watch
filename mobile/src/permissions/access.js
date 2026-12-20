@@ -7,12 +7,15 @@ import { check, request, requestNotifications, PERMISSIONS, RESULTS } from 'reac
 export async function askQrCameraPermission() {
   const permission = Platform.OS === 'ios' ? PERMISSIONS.IOS.CAMERA : PERMISSIONS.ANDROID.CAMERA;
   const result = await check(permission);
-  return result === RESULTS.GRANTED || (await request(permission, {
-    title: 'Scan your laptop QR',
-    message: 'Camera is only used while the scanner is open. No image is stored or sent.',
-    buttonPositive: 'Allow',
-    buttonNegative: 'Not now',
-  })) === RESULTS.GRANTED;
+  return (
+    result === RESULTS.GRANTED ||
+    (await request(permission, {
+      title: 'Scan your laptop QR',
+      message: 'Camera is only used while the scanner is open. No image is stored or sent.',
+      buttonPositive: 'Allow',
+      buttonNegative: 'Not now',
+    })) === RESULTS.GRANTED
+  );
 }
 
 /** @returns {Promise<boolean>} */
@@ -24,12 +27,14 @@ export async function askNotificationPermission() {
 /** @returns {Promise<boolean>} */
 export async function askMicrophonePermission() {
   const permission = Platform.OS === 'ios' ? PERMISSIONS.IOS.MICROPHONE : PERMISSIONS.ANDROID.RECORD_AUDIO;
-  return (await request(permission, {
-    title: 'Optional two-way intercom',
-    message: 'Microphone access is off unless you explicitly enable it while viewing an armed laptop.',
-    buttonPositive: 'Allow',
-    buttonNegative: 'Keep microphone off',
-  })) === RESULTS.GRANTED;
+  return (
+    (await request(permission, {
+      title: 'Optional two-way intercom',
+      message: 'Microphone access is off unless you explicitly enable it while viewing an armed laptop.',
+      buttonPositive: 'Allow',
+      buttonNegative: 'Keep microphone off',
+    })) === RESULTS.GRANTED
+  );
 }
 
 /** Android 13+ nearby Wi-Fi discovery is only requested when the owner taps
@@ -42,10 +47,13 @@ export async function askNearbyPermission() {
   if (!permission) return false;
   const existing = await check(permission);
   if (existing === RESULTS.GRANTED) return true;
-  return (await request(permission, {
-    title: 'Find your paired laptop',
-    message: 'Allow discovery of the laptop on the same Wi-Fi. Signed certificate verification is still required.',
-    buttonPositive: 'Find laptop',
-    buttonNegative: 'Not now',
-  })) === RESULTS.GRANTED;
+  return (
+    (await request(permission, {
+      title: 'Find your paired laptop',
+      message:
+        'Allow discovery of the laptop on the same Wi-Fi. Signed certificate verification is still required.',
+      buttonPositive: 'Find laptop',
+      buttonNegative: 'Not now',
+    })) === RESULTS.GRANTED
+  );
 }

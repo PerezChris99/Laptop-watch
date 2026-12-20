@@ -22,7 +22,9 @@ export function unb64url(encoded, expected) {
   if (typeof encoded !== 'string' || !BASE64URL.test(encoded) || encoded.length > expected * 2) {
     throw new Error('Invalid encoded binary input');
   }
-  const output = toByteArray(encoded.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - encoded.length % 4) % 4));
+  const output = toByteArray(
+    encoded.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (encoded.length % 4)) % 4),
+  );
   if (output.length !== expected || b64url(output) !== encoded) throw new Error('Invalid encoded length');
   return output;
 }
@@ -33,21 +35,33 @@ export function isPrivateIPv4(host) {
   const parts = host.split('.');
   if (parts.some((part) => (part.length > 1 && part[0] === '0') || Number(part) > 255)) return false;
   const [a, b, c, d] = parts.map(Number);
-  return a === 10 || (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) || (a === 127 && b === 0 && c === 0 && d === 1);
+  return (
+    a === 10 ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 127 && b === 0 && c === 0 && d === 1)
+  );
 }
 
 /** @param {string} method @param {string} path @param {Uint8Array} body @param {number} timestamp @param {string} nonce @param {string} deviceId @returns {Uint8Array} */
 export function canonicalRequest(method, path, body, timestamp, nonce, deviceId) {
   const verb = method.toUpperCase();
-  if (!['GET', 'POST', 'PUT', 'DELETE'].includes(verb) ||
-      !API_PATH.test(path) || path.includes('//') || path.includes('..') ||
-      !UUID.test(deviceId) || !Number.isSafeInteger(timestamp) ||
-      !(body instanceof Uint8Array) || body.byteLength > 1048576) {
+  if (
+    !['GET', 'POST', 'PUT', 'DELETE'].includes(verb) ||
+    !API_PATH.test(path) ||
+    path.includes('//') ||
+    path.includes('..') ||
+    !UUID.test(deviceId) ||
+    !Number.isSafeInteger(timestamp) ||
+    !(body instanceof Uint8Array) ||
+    body.byteLength > 1048576
+  ) {
     throw new Error('Invalid signed request');
   }
   unb64url(nonce, 16);
-  return utf8ToBytes(`LW1\n${verb}\n${path}\n${bytesToHex(sha256(body))}\n${timestamp}\n${nonce}\n${deviceId}\n`);
+  return utf8ToBytes(
+    `LW1\n${verb}\n${path}\n${bytesToHex(sha256(body))}\n${timestamp}\n${nonce}\n${deviceId}\n`,
+  );
 }
 
 /** @param {Uint8Array} seed @param {Uint8Array} message @returns {Uint8Array} */
@@ -83,7 +97,8 @@ export function secureRandom32() {
   const a = secureRandom16();
   const b = secureRandom16();
   const seed = new Uint8Array(32);
-  seed.set(a, 0); seed.set(b, 16);
+  seed.set(a, 0);
+  seed.set(b, 16);
   return seed;
 }
 
@@ -93,35 +108,69 @@ export function randomDeviceUUID() {
   b[6] = (b[6] & 15) | 64;
   b[8] = (b[8] & 63) | 128;
   const hex = bytesToHex(b);
-  return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 /** @param {string} raw @param {number} nowSeconds @returns {object} */
 export function parsePairingQr(raw, nowSeconds = Math.floor(Date.now() / 1000)) {
   if (typeof raw !== 'string' || raw.length < 40 || raw.length > 4096) throw new Error('Invalid QR size');
   const uri = new URL(raw);
-  if (uri.protocol !== 'laptopwatch:' || uri.hostname !== 'pair' || uri.pathname !== '' ||
-      uri.hash || uri.username || uri.password) throw new Error('Not a LaptopWatch pairing QR');
-  const keys = ['v','id','host','port','pk','fp','nonce','exp','sig'];
-  if (Array.from(uri.searchParams.keys()).length !== keys.length ||
-      keys.some((key) => uri.searchParams.getAll(key).length !== 1)) throw new Error('Invalid QR fields');
+  if (
+    uri.protocol !== 'laptopwatch:' ||
+    uri.hostname !== 'pair' ||
+    uri.pathname !== '' ||
+    uri.hash ||
+    uri.username ||
+    uri.password
+  )
+    throw new Error('Not a LaptopWatch pairing QR');
+  const keys = ['v', 'id', 'host', 'port', 'pk', 'fp', 'nonce', 'exp', 'sig'];
+  if (
+    Array.from(uri.searchParams.keys()).length !== keys.length ||
+    keys.some((key) => uri.searchParams.getAll(key).length !== 1)
+  )
+    throw new Error('Invalid QR fields');
   const value = (/** @type {string} */ key) => uri.searchParams.get(key);
-  const id = value('id'), host = value('host'), port = Number(value('port'));
-  const pk = value('pk'), fp = value('fp'), nonce = value('nonce'), exp = Number(value('exp'));
-  if (value('v') !== '1' || !UUID.test(id) || !isPrivateIPv4(host) ||
-      !Number.isInteger(port) || port < 1024 || port > 65535 ||
-      !/^[0-9a-f]{64}$/.test(fp) || !Number.isSafeInteger(exp) ||
-      exp < nowSeconds - 30 || exp > nowSeconds + 180) throw new Error('Invalid or expired pairing QR');
-  const publicBytes = unb64url(pk, 32), signature = unb64url(value('sig'), 64);
+  const id = value('id'),
+    host = value('host'),
+    port = Number(value('port'));
+  const pk = value('pk'),
+    fp = value('fp'),
+    nonce = value('nonce'),
+    exp = Number(value('exp'));
+  if (
+    value('v') !== '1' ||
+    !UUID.test(id) ||
+    !isPrivateIPv4(host) ||
+    !Number.isInteger(port) ||
+    port < 1024 ||
+    port > 65535 ||
+    !/^[0-9a-f]{64}$/.test(fp) ||
+    !Number.isSafeInteger(exp) ||
+    exp < nowSeconds - 30 ||
+    exp > nowSeconds + 180
+  )
+    throw new Error('Invalid or expired pairing QR');
+  const publicBytes = unb64url(pk, 32),
+    signature = unb64url(value('sig'), 64);
   unb64url(nonce, 16);
   const transcript = utf8ToBytes(`LWPAIR1\n${id}\n${host}\n${port}\n${pk}\n${fp}\n${nonce}\n${exp}\n`);
   if (!verify(publicBytes, transcript, signature)) throw new Error('Invalid desktop QR signature');
-  return { desktopId: id, host, port, desktopPubkey: pk, tlsFingerprint: fp, challenge: nonce, expiresSeconds: exp };
+  return {
+    desktopId: id,
+    host,
+    port,
+    desktopPubkey: pk,
+    tlsFingerprint: fp,
+    challenge: nonce,
+    expiresSeconds: exp,
+  };
 }
 
 /** @param {string} phoneId @param {string} phonePubkey @param {string} challenge @returns {Uint8Array} */
 export function phoneProofTranscript(phoneId, phonePubkey, challenge) {
   if (!UUID.test(phoneId)) throw new Error('Invalid phone identity');
-  unb64url(phonePubkey, 32); unb64url(challenge, 16);
+  unb64url(phonePubkey, 32);
+  unb64url(challenge, 16);
   return utf8ToBytes(`LWPAIR-PROOF1\n${phoneId}\n${phonePubkey}\n${challenge}\n`);
 }

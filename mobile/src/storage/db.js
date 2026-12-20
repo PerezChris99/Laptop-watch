@@ -42,16 +42,23 @@ export async function database() {
       throw error;
     }
   })();
-  try { return await opening; }
-  finally { opening = null; }
+  try {
+    return await opening;
+  } finally {
+    opening = null;
+  }
 }
 
 /** @param {object} item @returns {Promise<void>} */
 export async function cacheEvidence(item) {
-  if (!/^[a-f0-9]{32}$/.test(item.id) ||
-      !['photo','video'].includes(item.kind) ||
-      !Number.isSafeInteger(item.size_bytes) || item.size_bytes <= 0 ||
-      !Number.isSafeInteger(item.modified_at_ms)) throw new Error('Invalid evidence item');
+  if (
+    !/^[a-f0-9]{32}$/.test(item.id) ||
+    !['photo', 'video'].includes(item.kind) ||
+    !Number.isSafeInteger(item.size_bytes) ||
+    item.size_bytes <= 0 ||
+    !Number.isSafeInteger(item.modified_at_ms)
+  )
+    throw new Error('Invalid evidence item');
   const db = await database();
   await db.execute(
     'INSERT INTO evidence_index(kind,id,size_bytes,modified_at_ms,local_path) VALUES(?,?,?,?,NULL) ON CONFLICT(kind,id) DO UPDATE SET size_bytes=excluded.size_bytes, modified_at_ms=excluded.modified_at_ms',
@@ -61,11 +68,20 @@ export async function cacheEvidence(item) {
 
 /** @param {string} desktopId @param {object} fix @returns {Promise<void>} */
 export async function cacheLastSeen(desktopId, fix) {
-  if (!/^[0-9a-f-]{36}$/i.test(desktopId) ||
-      !Number.isFinite(fix.latitude) || !Number.isFinite(fix.longitude) ||
-      !Number.isFinite(fix.accuracy_meters) || !Number.isSafeInteger(fix.observed_at_ms) ||
-      fix.latitude < -90 || fix.latitude > 90 || fix.longitude < -180 || fix.longitude > 180 ||
-      fix.accuracy_meters <= 0 || typeof fix.provider !== 'string' || fix.provider.length > 36) {
+  if (
+    !/^[0-9a-f-]{36}$/i.test(desktopId) ||
+    !Number.isFinite(fix.latitude) ||
+    !Number.isFinite(fix.longitude) ||
+    !Number.isFinite(fix.accuracy_meters) ||
+    !Number.isSafeInteger(fix.observed_at_ms) ||
+    fix.latitude < -90 ||
+    fix.latitude > 90 ||
+    fix.longitude < -180 ||
+    fix.longitude > 180 ||
+    fix.accuracy_meters <= 0 ||
+    typeof fix.provider !== 'string' ||
+    fix.provider.length > 36
+  ) {
     throw new Error('Invalid signed GNSS fix');
   }
   const db = await database();
@@ -135,35 +151,44 @@ export async function deleteDesktopCache(desktopId) {
 
 /** @param {string} kind @param {string} id @param {string} uri @returns {Promise<void>} */
 export async function recordPrivateEvidence(kind, id, uri) {
-  if (!['photo','video'].includes(kind) || !/^[a-f0-9]{32}$/.test(id) ||
-      typeof uri !== 'string' || !uri.startsWith('file://') || uri.length > 1024) {
+  if (
+    !['photo', 'video'].includes(kind) ||
+    !/^[a-f0-9]{32}$/.test(id) ||
+    typeof uri !== 'string' ||
+    !uri.startsWith('file://') ||
+    uri.length > 1024
+  ) {
     throw new Error('Invalid private evidence identifier');
   }
   const db = await database();
-  await db.execute('UPDATE evidence_index SET local_path = ? WHERE kind = ? AND id = ?',
-    [uri, kind, id]);
+  await db.execute('UPDATE evidence_index SET local_path = ? WHERE kind = ? AND id = ?', [uri, kind, id]);
 }
 
 /** @param {string} kind @param {string} id @returns {Promise<void>} */
 export async function forgetPrivateEvidence(kind, id) {
-  if (!['photo','video'].includes(kind) || !/^[a-f0-9]{32}$/.test(id)) {
+  if (!['photo', 'video'].includes(kind) || !/^[a-f0-9]{32}$/.test(id)) {
     throw new Error('Invalid private evidence identifier');
   }
   const db = await database();
-  await db.execute('UPDATE evidence_index SET local_path = NULL WHERE kind = ? AND id = ?', [kind,id]);
+  await db.execute('UPDATE evidence_index SET local_path = NULL WHERE kind = ? AND id = ?', [kind, id]);
 }
 
 /** @param {string} desktopId @param {object[]} items @returns {Promise<void>} */
 export async function cacheAlerts(desktopId, items) {
-  if (!/^[a-f0-9-]{36}$/i.test(desktopId) || !Array.isArray(items) ||
-      items.length > 100) throw new Error('Invalid alert batch');
+  if (!/^[a-f0-9-]{36}$/i.test(desktopId) || !Array.isArray(items) || items.length > 100)
+    throw new Error('Invalid alert batch');
   const db = await database();
   await db.transaction(async (tx) => {
     for (const item of items) {
-      if (!Number.isSafeInteger(item.id) || item.id < 1 ||
-          !Number.isSafeInteger(item.observed_at_ms) ||
-          !Number.isFinite(item.confidence) ||
-          item.confidence < 0 || item.confidence > 1) continue;
+      if (
+        !Number.isSafeInteger(item.id) ||
+        item.id < 1 ||
+        !Number.isSafeInteger(item.observed_at_ms) ||
+        !Number.isFinite(item.confidence) ||
+        item.confidence < 0 ||
+        item.confidence > 1
+      )
+        continue;
       await tx.execute(
         'INSERT OR IGNORE INTO alerts(desktop_id,event_id,observed_at_ms,kind,confidence) VALUES(?,?,?,?,?)',
         [desktopId, item.id, item.observed_at_ms, 'person_verified', item.confidence],
@@ -171,7 +196,7 @@ export async function cacheAlerts(desktopId, items) {
     }
     await tx.execute(
       'DELETE FROM alerts WHERE desktop_id=? AND event_id NOT IN (SELECT event_id FROM alerts WHERE desktop_id=? ORDER BY event_id DESC LIMIT 100)',
-      [desktopId,desktopId],
+      [desktopId, desktopId],
     );
   });
 }

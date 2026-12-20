@@ -7,9 +7,10 @@ import { incidentsCsv, incidentsText } from './incidentReport.js';
 export async function exportIncidents(alerts, format) {
   if (!['csv', 'text'].includes(format)) throw new Error('Unsupported export format');
   const content = format === 'csv' ? incidentsCsv(alerts) : incidentsText(alerts);
-  const bridge = Platform.OS === 'ios'
-    ? NativeModules.LaptopWatchPinnedTransport
-    : NativeModules.LaptopWatchEvidenceManagement;
+  const bridge =
+    Platform.OS === 'ios'
+      ? NativeModules.LaptopWatchPinnedTransport
+      : NativeModules.LaptopWatchEvidenceManagement;
   if (!bridge || typeof bridge.exportReport !== 'function') {
     throw new Error('Native document export unavailable');
   }

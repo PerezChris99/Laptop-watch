@@ -11,24 +11,29 @@ import { canEnablePush } from './policy.js';
 export async function pushAvailable() {
   const native = Platform.OS === 'android' ? NativeModules.LaptopWatchPush : null;
   if (!native || typeof native.available !== 'function') return false;
-  try { return (await native.available()) === true; }
-  catch (_) { return false; }
+  try {
+    return (await native.available()) === true;
+  } catch (_) {
+    return false;
+  }
 }
 
 /** @param {object} paired @param {string} relayUrl @returns {Promise<object>} */
 export async function registerPush(paired, relayUrl) {
   const nativeAvailable = await pushAvailable();
-  if (!canEnablePush({
-    ownerOptedIn: paired?.approved === true,
-    relayConfigured: typeof relayUrl === 'string' && relayUrl.length > 0,
-    firebaseConfigured: nativeAvailable,
-  })) {
+  if (
+    !canEnablePush({
+      ownerOptedIn: paired?.approved === true,
+      relayConfigured: typeof relayUrl === 'string' && relayUrl.length > 0,
+      firebaseConfigured: nativeAvailable,
+    })
+  ) {
     throw new Error('FCM, owner consent or signed relay is unavailable');
   }
   const trusted = normalizedRelayUrl(relayUrl);
   const token = await NativeModules.LaptopWatchPush.getToken();
-  if (typeof token !== 'string' || token.length < 20 || token.length > 4096 ||
-      /[^!-~]/.test(token)) throw new Error('Invalid native Firebase token');
+  if (typeof token !== 'string' || token.length < 20 || token.length > 4096 || /[^!-~]/.test(token))
+    throw new Error('Invalid native Firebase token');
   const result = await signedRelayJson(paired, trusted, 'POST', '/api/push/register', { token });
   // Clear only after the signed relay accepted the latest token. No raw
   // bearer token is persisted in JavaScript settings or native preferences.
@@ -65,10 +70,10 @@ export function pushStatusMessage() {
  * @returns {Promise<boolean>}
  */
 export async function reconcilePushOnForeground(paired, relayUrl) {
-  if (!paired?.approved || !relayUrl || !await pushAvailable()) return false;
+  if (!paired?.approved || !relayUrl || !(await pushAvailable())) return false;
   const native = NativeModules.LaptopWatchPush;
   if (!native || typeof native.needsTokenSync !== 'function') return false;
-  if (await native.needsTokenSync() !== true) return false;
+  if ((await native.needsTokenSync()) !== true) return false;
   await registerPush(paired, relayUrl);
   return true;
 }

@@ -17,8 +17,7 @@ export async function cacheEncryptionKey() {
   pending = (async () => {
     const existing = await Keychain.getGenericPassword({ service: SERVICE });
     if (existing) {
-      if (existing.username !== 'sqlcipher' ||
-          typeof existing.password !== 'string') {
+      if (existing.username !== 'sqlcipher' || typeof existing.password !== 'string') {
         throw new Error('Encrypted cache key is invalid; refusing database access');
       }
       unb64url(existing.password, 32);
@@ -36,6 +35,9 @@ export async function cacheEncryptionKey() {
     activeKey = encoded;
     return encoded;
   })();
-  try { return await pending; }
-  finally { pending = null; }
+  try {
+    return await pending;
+  } finally {
+    pending = null;
+  }
 }

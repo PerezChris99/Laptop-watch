@@ -4,7 +4,7 @@
  */
 /** @param {{ownerOptedIn:boolean,relayConfigured:boolean,firebaseConfigured:boolean}} state @returns {boolean} */
 export function canEnablePush(state) {
-  return state?.ownerOptedIn === true &&
-    state?.relayConfigured === true &&
-    state?.firebaseConfigured === true;
+  return (
+    state?.ownerOptedIn === true && state?.relayConfigured === true && state?.firebaseConfigured === true
+  );
 }
