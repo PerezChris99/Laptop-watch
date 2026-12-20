@@ -1,9 +1,11 @@
 # LaptopWatch — authoritative implementation status
 
 **Updated:** 20 December 2026  
-**Repository state:** owner-authorized source migration to React Native completed
-as a version-control decision; release automation and authentic dependency locks
-have since been added on the active engineering branch; **release is STOP-SHIP**.
+**Repository state:** owner-authorized React Native migration is complete.
+The current `main` has reproducible dependency locks, green automated Python,
+desktop, Rust, Android and iOS simulator checks, and unsigned Windows/macOS/Linux
+Tauri bundle builds. **Release remains STOP-SHIP** pending physical, signing,
+commercial, legal and operational acceptance.
 
 This is a source inventory, not a test certificate. Latest code-level
 overhaul changes include PR #19 (authenticated desktop health response)
@@ -223,3 +225,49 @@ release-approver keys, independent security review, legal approvals and
 performance/soak evidence remain outstanding.
 
 This checkpoint does not authorize sale, store submission or distribution.
+
+
+## 20 December 2026 — current main verification and remaining gates
+
+The repository owner merged PR #53, which synchronised the patched npm
+manifests and lockfiles and enabled a permanent npm dependency audit workflow
+on `main` and `perez`.
+
+**Observed GitHub Actions results on the current main revision:**
+- Python desktop, billing, relay and release-operations tests: PASS.
+- Desktop UI tests, lint, JavaScript checks, formatting and Vite build: PASS.
+- Rust formatting, unit tests, Clippy and Linux compile: PASS.
+- Android release compilation and unit tests: PASS.
+- iOS simulator compilation: PASS.
+- Unsigned Tauri bundle builds: Windows, macOS and Linux PASS.
+- npm security policy: PASS.
+
+**npm audit detail:** the desktop full dependency graph and production graph
+report zero findings. The mobile production graph reports zero findings;
+the mobile full graph reports 19 moderate advisories in development/test
+dependencies, principally the current React Native Jest preset and its Jest
+transform/coverage chain. The policy currently blocks high/critical full-tree
+issues and moderate-or-higher production issues. Do not describe the entire
+mobile development graph as vulnerability-free.
+
+**Source/product gaps still outstanding:**
+- WAN live media, WAN intercom and WAN remote control are not implemented.
+  The native mobile control path is private-LAN-only and the mobile peer
+  connection has no STUN/TURN configuration. The optional location/incident
+  relay carries metadata and Android FCM hints only. WAN needs additional
+  application code as well as provisioned infrastructure.
+- iOS background APNs push is not implemented; iOS notifications are
+  foreground-only local alerts after verified incidents.
+- Commercial account creation and device enrollment remain operator-invitation
+  based; self-service registration, email verification and account recovery
+  are not implemented.
+- The mobile trusted licence issuer key remains blank until an independently
+  verified public key is pinned in a signed customer build.
+
+**Remaining external and acceptance gates:** physical Android/iOS/laptop
+testing; install/update/uninstall and recovery drills; signed/notarised
+installers and store acceptance; real Paddle sandbox/production acceptance;
+owner relay, Firebase, GNSS hardware and licensed detection model provisioning;
+independent penetration/privacy assessment; legal and data-retention approval;
+24-hour performance/battery/thermal measurements. The performance register
+still marks physical measurements as NOT MEASURED.

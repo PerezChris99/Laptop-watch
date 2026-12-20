@@ -41,19 +41,31 @@ non-JSX JavaScript syntax. It does not compile native code.
 python -m venv .venv
 # macOS/Linux: source .venv/bin/activate
 # Windows: .venv\Scripts\Activate.ps1
-python -m pip install -e './desktop/src-python[test,media,discovery]'
+python -m pip install --require-hashes -r desktop/src-python/requirements.lock
+python -m pip install --no-deps -e desktop/src-python
 python -m pytest -q desktop/src-python/tests
-python -m pip install -e './services/location-relay[test]'
+
+python -m venv .venv-billing
+# activate .venv-billing, then:
+python -m pip install --require-hashes -r services/billing/requirements.lock
+python -m pip install --no-deps -e services/billing
+python -m pytest -q services/billing/tests
+
+python -m venv .venv-relay
+# activate .venv-relay, then:
+python -m pip install --require-hashes -r services/location-relay/requirements.lock
+python -m pip install --no-deps -e services/location-relay
 python -m pytest -q services/location-relay/tests
+
 python -m pip install pip-audit
 pip-audit
 ```
 
 Both Python packages now declare explicit `[test]` extras in their
 `pyproject.toml` files, and the relay also declares optional `[fcm]` dependencies.
-Review and lock actual resolved versions before accepting any build. At minimum
-run the signed gateway, Ed25519 replay, pairing, audit-tamper, owner-health
-and new signed GNSS history tests. Capture complete non-secret output.
+The committed hash-locked requirements are the reproducible install input.
+At minimum run the signed gateway, Ed25519 replay, pairing, audit-tamper,
+owner-health and signed GNSS history tests. Capture complete non-secret output.
 
 ## 1b. Commercial billing contract (pilot, no live merchant deployment)
 
@@ -75,7 +87,7 @@ real financial acceptance remain **BLOCKED**. See
 
 ```bash
 cd mobile
-npm install --package-lock-only
+npm ci --package-lock-only
 # REVIEW package-lock.json in the PR, pin transitive packages
 npm ci
 npm run test:protocol
@@ -108,7 +120,7 @@ cd mobile
 npm ci
 npm run preios
 cd ios
-pod install --repo-update
+pod install --deployment --repo-update
 xcodebuild -list -project LaptopWatchMobile.xcodeproj
 xcodebuild -workspace LaptopWatchMobile.xcworkspace \
   -scheme LaptopWatchMobile -configuration Debug \
@@ -133,8 +145,6 @@ npm run check:js
 npm run build
 python scripts/prepare_sidecar.py
 cd src-tauri
-cargo generate-lockfile
-# REVIEW src-tauri/Cargo.lock
 cargo build --locked
 cargo test --locked
 ```
@@ -262,3 +272,24 @@ Do not mark the Android release, iOS simulator, Rust, Tauri platform builds
 or native runtime as passed until the final commit's individual jobs report
 success. Physical device, signing, provider, legal and independent security
 acceptance remain separate release gates.
+
+
+## 20 December 2026 — verified CI and current capability limits
+
+The latest `main` CI runs have passed Python/service tests, desktop UI,
+Rust formatting/tests/Clippy/Linux compile, Android release compilation,
+iOS simulator compilation and unsigned Windows/macOS/Linux Tauri bundles.
+The npm audit workflow enforces high/critical full-tree and moderate-or-higher
+production findings.
+
+The latest audit reports zero findings in the complete desktop graph and
+zero in its production graph; the mobile production graph also has zero
+findings. The mobile full graph still has 19 moderate development/test
+advisories, principally in the React Native Jest preset and Jest transform/
+coverage dependencies. Do not report that full mobile dev graph as clean.
+
+The current mobile transport and WebRTC configuration are LAN-only. The
+optional owner relay carries signed encrypted location/incident metadata and
+Android FCM hints; it is not an SDP signalling or media relay. WAN video,
+intercom and remote control require more source implementation in addition
+to STUN/TURN/signalling infrastructure.

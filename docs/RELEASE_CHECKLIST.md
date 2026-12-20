@@ -197,3 +197,24 @@ This checkpoint records source changes only. It does not supersede STOP-SHIP.
 
 **Release remains STOP-SHIP.** Lockfile validation and passing source tests
 do not certify compiled native apps, shipped installers or real-world safety.
+
+
+## 20 December 2026 — updated main branch CI evidence
+
+- [x] Python desktop, billing, relay and release-operations suites pass.
+- [x] Desktop UI tests, lint, JS checks, format and Vite production bundle pass.
+- [x] Rust formatting, unit tests, Clippy and Linux compile pass.
+- [x] Android release compilation and unit tests pass.
+- [x] iOS simulator compilation and standalone storyboard compilation pass.
+- [x] Unsigned Tauri bundles build on Windows, macOS and Linux.
+- [x] Committed npm, Cargo, CocoaPods and SHA-256 Python dependency locks validate.
+- [x] npm audit policy passes: desktop full graph zero; mobile production graph zero.
+- [ ] Mobile full development/test dependency graph: 19 moderate React Native Jest-preset/tooling advisories remain; no high/critical findings are reported by the enforced policy.
+- [ ] Physical device, camera/media, recovery, security, performance and 24-hour soak acceptance.
+- [ ] Signed/notarised installers, Apple/Google store acceptance and update/uninstall tests.
+- [ ] Live Paddle sandbox, owner relay, Firebase, GNSS hardware and licensed model provisioning.
+- [ ] Independent penetration/privacy review, legal approval and support operations.
+- [ ] WAN media/intercom/control source implementation, if those features are required for the commercial v1 scope.
+
+**Release remains STOP-SHIP.** Automated compilation and test success does not
+prove device behaviour, installer trust, provider acceptance or legal compliance.

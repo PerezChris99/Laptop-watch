@@ -104,3 +104,21 @@ Keychain/SQLCipher, WebRTC, real media/export, local network prompts, Apple
 account/team signing, TestFlight, App Store policy, background APNs, and
 Android/iOS release acceptance. See
 [iPhone release instructions](IOS_IPHONE_INSTALLATION.md).
+
+
+## 20 December 2026 — automated build evidence and network scope
+
+Current `main` CI passes Python/service suites, mobile JavaScript checks,
+Android release compilation, iOS simulator compilation, desktop UI, Rust
+format/tests/Clippy and unsigned Windows/macOS/Linux Tauri bundles. This is
+automated compile/test evidence only, not physical parity or release approval.
+
+The paired mobile control transport is private-LAN-only and the mobile WebRTC
+peer connection has no STUN/TURN configuration. The optional HTTPS relay
+transfers signed encrypted location/incident metadata and Android FCM hints
+only. WAN live media, intercom and remote controls are not implemented in the
+current client.
+
+Still requires physical Android/iOS/laptop acceptance, real camera/MP4/WebRTC/
+audio, pin/replay/permission/key-recovery tests, GNSS/FCM provider testing,
+independent security review and performance/24-hour soak evidence.

@@ -10,12 +10,14 @@ React Native Android/iOS · Tauri + Rust desktop · Python signed gateway
 <img src="docs/images/hero_banner.jpg" alt="LaptopWatch product concept" width="100%" />
 </div>
 
-> **Engineering checkpoint — NOT READY FOR RELEASE.**
+> **Engineering checkpoint — NOT APPROVED FOR RELEASE.**
 > The owner authorized retiring the former Kotlin Compose app on
-> **14 November 2026**. The overhaul has one canonical React Native mobile app,
-> but neither its native builds nor cross-device security and performance have
-> been certified. The Android/iOS evidence vault source has since been
-> integrated; compiler, handset and at-rest acceptance remain unverified. Do not sell or distribute this revision as a finished
+> **14 November 2026**. Current GitHub Actions on `main` pass Python/service
+> tests, desktop UI, Rust checks, Android release compilation, iOS simulator
+> compilation, and unsigned Windows/macOS/Linux Tauri bundle builds. The npm
+> audit policy passes. These automated checks are not physical-device,
+> installer-signing, penetration-test, legal, merchant or operational
+> acceptance. Do not sell or distribute this revision as a finished
 > anti-theft product.
 
 ## What it does
@@ -30,9 +32,18 @@ it is not bundled or active by default.
 
 Opt-in GNSS needs a **real gpsd-compatible receiver**; stored and remotely
 retrieved fixes are clearly **LAST SEEN**, not guaranteed live tracking.
-An optional owner-hosted HTTPS relay transfers encrypted event metadata and
-can deliver Android FCM *hints*, never executable phone commands or proof of
-an incident. Internet streaming/TURN needs additional infrastructure.
+An optional owner-hosted HTTPS relay transfers signed, encrypted location and
+incident metadata and can deliver Android FCM *hints*, never executable phone
+commands or proof of an incident.
+
+**Current network scope:** paired phone controls, laptop discovery and live
+WebRTC media are currently private-LAN-only. The native phone transports accept
+private IPv4 laptop endpoints and the mobile peer connection has no configured
+STUN/TURN servers. The optional relay does not carry SDP signalling, video,
+audio or remote-control commands. WAN live media, WAN intercom and WAN remote
+control are **not implemented**. They require additional authenticated
+signalling and mobile/desktop source work, as well as provisioned relay and
+TURN services; a public relay URL alone will not enable them.
 
 ### Intended flow
 
@@ -147,7 +158,7 @@ python -m pip install -e './desktop/src-python[test,media,discovery]'
 python -m pytest -q desktop/src-python/tests
 
 cd mobile
-npm install          # first dependency resolution; review/commit lockfile
+npm ci
 npm run test:protocol
 npm run test:ui
 npm run lint
@@ -157,9 +168,10 @@ cd android
 ```
 
 Desktop builds need Rust/Tauri prerequisites and the packaged Python sidecar;
-iOS requires macOS, Xcode and CocoaPods. Do not use `npm ci` until a reviewed
-lockfile has actually been created and committed. Credentials, signing
-identities, real hardware and live provider services are not included.
+iOS requires macOS, Xcode and CocoaPods. Use the committed npm/Cargo/Pod locks
+(`npm ci`, `cargo --locked`, and `pod install --deployment`) for reproducible
+builds. Credentials, signing identities, real hardware and live provider
+services are not included.
 
 ### Strict local verification launcher
 
@@ -172,10 +184,13 @@ python ops/verify_release.py --mode source
 python ops/verify_release.py --mode full --json verification-results.json
 ```
 
-The full mode requires real reviewed dependency locks, Android SDK, Rust,
-Xcode on macOS and still marks physical/security/commercial sign-off as
+The full mode requires the committed dependency locks, Android SDK, Rust and
+Xcode on macOS, and still marks physical/security/commercial sign-off as
 BLOCKED pending actual evidence. A source-only green result is never
-production approval. This repository does not include GitHub Actions.
+production approval. GitHub Actions currently exercises the Python/service,
+desktop UI, Rust, Android release, iOS simulator and unsigned desktop bundle
+paths. The separate npm audit workflow enforces high/critical full-tree and
+moderate-or-higher production findings.
 
 **Authoritative commands and stop-ship checklist:**
 [build and release runbook](docs/RELEASE_RUNBOOK.md) ·
@@ -184,9 +199,10 @@ production approval. This repository does not include GitHub Actions.
 
 ## Development and security policy
 
-- Develop and commit on `perez`, open a PR to `main`, merge after review and
-  fast-forward `perez` to the merged commit. No feature branches or CI
-  workflows without a separate decision.
+- The current owner-managed workflow uses `perez` as the integration branch
+  and pull requests into `main`. Require CI and review before release. Branch
+  protection and required-review rules must be explicitly enabled by a
+  repository owner; workflows alone do not enforce those rules.
 - Never commit identity files, Firebase configuration, signing keys, actual
   evidence, model weights or customer data. No unsafe certificate bypass,
   unauthenticated owner routes or automatic offline lock/alarm queue.
@@ -246,3 +262,25 @@ For exact Mac, iPhone, and Apple release steps see
 [iPhone installation and acceptance](docs/IOS_IPHONE_INSTALLATION.md).
 Apple signing, actual dependency locks, physical-device tests and
 background remote push/APNs remain separate production gates.
+
+
+### Current automated verification — 20 December 2026
+
+The current `main` commit has passed the Python/service, desktop UI, Rust,
+Android release, iOS simulator and unsigned Windows/macOS/Linux Tauri bundle
+workflows. The Node audit policy also passes. Its detailed report records
+zero findings in the full desktop graph and zero production findings in
+mobile; the mobile development/test graph still reports 19 moderate
+React Native Jest-preset/tooling advisories. The audit gate does not claim
+those development advisories are absent.
+
+Automated native compilation does not establish installation, update,
+uninstall, camera/media, key recovery, physical security, latency or 24-hour
+reliability. Release remains STOP-SHIP pending those acceptance activities,
+signing, merchant, legal and provider gates.
+
+Current product limits are also material: WAN live streaming/intercom/control
+and iOS background APNs notifications are not implemented. Commercial
+customer activation remains operator-invitation based, and the mobile
+commercial issuer public key remains unprovisioned. These are product/source
+or release-provisioning gaps, not proof that production operation is ready.
