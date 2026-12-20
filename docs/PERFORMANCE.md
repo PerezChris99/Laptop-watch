@@ -2,7 +2,7 @@
 
 ## Measurement policy
 
-No synthetic/demo value may be entered as a real measurement. Source inspection provides no camera latency, mic jitter, codec success, ICE recovery, device battery cost or 24h soak numbers. All values below are **NOT MEASURED** as of 2026-11-13.
+No synthetic/demo value may be entered as a real measurement. Source inspection provides no camera latency, mic jitter, codec success, ICE recovery, device battery cost or 24h soak numbers. All values below are **NOT MEASURED** as of 2026-12-20. No physical-device measurement artifact has been supplied.
 
 | Metric | Target | Measured | Device / setup |
 |---|---:|---|---|
@@ -34,3 +34,45 @@ No synthetic/demo value may be entered as a real measurement. Source inspection 
 - Attach raw logs to an authorized evidence location (remove personal video/audio before publishing), not fabricated summary values.
 
 Release gate stays RED until physical measurements satisfy budgets or are explicitly documented as misses.
+
+
+## Evidence format and machine evaluation
+
+The repository now includes \`ops/performance_evidence.py\`. It does not run a benchmark
+or fabricate samples. It evaluates owner-collected raw evidence against the budgets
+above and refuses to pass incomplete or simulator-only data.
+
+The evidence JSON must contain:
+
+- \`build_sha\`: exact 40-character candidate commit.
+- \`collected_at\`: ISO-8601 timestamp with explicit timezone.
+- \`raw_log_sha256\`: SHA-256 of the separately preserved original measurement log.
+- \`environment\`: physical device model, OS/version, network setup and
+  \`test_mode: "physical_device"\`.
+- \`samples\`: at least 100 non-negative, finite millisecond samples for each
+  latency field corresponding to the metrics above:
+  \`camera_glass_to_glass_lan_ms\`, \`camera_glass_to_glass_wan_ms\`,
+  \`phone_to_laptop_mic_lan_ms\`, \`laptop_to_phone_mic_lan_ms\`,
+  \`phone_to_laptop_mic_wan_ms\`, \`laptop_to_phone_mic_wan_ms\`,
+  \`lock_lan_ms\`, \`lock_wan_ms\`, \`siren_onset_lan_ms\`,
+  \`ice_restart_recovery_ms\`, \`cold_camera_frame_ms\` and
+  \`warm_camera_reconnect_ms\`.
+- \`soak\`: measured elapsed milliseconds, total/dropped frame counts and
+  starting/ending memory bytes. The release check requires 24 hours, under
+  0.1% dropped frames and under 5% memory growth.
+
+Evaluate, for example:
+
+\`\`\`bash
+python ops/performance_evidence.py --input owner-physical-test.json --output performance-report.json
+\`\`\`
+
+Exit code 0 means the submitted performance evidence passed these defined budgets;
+exit code 1 means measured performance failed at least one budget; exit code 2 means
+evidence is invalid, missing or insufficient. Retain the raw logs and report with
+the release candidate. A PASS applies only to the exact supplied build SHA and device
+setup. It is not a security, merchant, legal or distribution approval.
+
+Battery/thermal measurements, CPU/GPU/memory traces, camera/audio quality, device
+coverage and the separate independent security assessment remain required evidence
+in addition to this latency/soak evaluator.
