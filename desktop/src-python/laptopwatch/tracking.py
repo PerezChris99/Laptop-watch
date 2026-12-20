@@ -96,7 +96,10 @@ class GpsdReceiver:
 
 class LastSeenStore:
     """Local, append-only position history with an unacknowledged sync queue."""
-    def __init__(self, db: str | Path):
+    def __init__(self, db: str | Path, *, retention_days: int = 30):
+        if type(retention_days) is not int or not 1 <= retention_days <= 365:
+            raise ValueError("Location retention must be between 1 and 365 days")
+        self.retention_days = retention_days
         db_path = Path(db)
         db_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         self._lock = threading.RLock()
@@ -110,10 +113,21 @@ class LastSeenStore:
                          "observed_at_ms INTEGER NOT NULL, provider TEXT NOT NULL, "
                          "acked_at_ms INTEGER)")
         self._db.execute("CREATE INDEX IF NOT EXISTS idx_fixes_pending ON fixes(acked_at_ms, id)")
+        self.purge_expired()
+
+    def purge_expired(self, *, now_ms: int | None = None) -> int:
+        now = int(time.time() * 1000) if now_ms is None else now_ms
+        if type(now) is not int or now < 0:
+            raise ValueError("Invalid location retention clock")
+        cutoff = now - self.retention_days * 86_400_000
+        with self._lock:
+            cursor = self._db.execute("DELETE FROM fixes WHERE observed_at_ms < ?", (cutoff,))
+            return cursor.rowcount
 
     def add(self, fix: LocationFix, *, now_ms: int | None = None) -> int:
         now_ms = int(time.time() * 1000) if now_ms is None else now_ms
         fix.validate(now_ms)
+        self.purge_expired(now_ms=now_ms)
         with self._lock:
             cursor = self._db.execute(
                 "INSERT INTO fixes(latitude,longitude,accuracy_m,observed_at_ms,provider) VALUES (?,?,?,?,?)",
@@ -123,6 +137,7 @@ class LastSeenStore:
 
     def latest(self, *, now_ms: int | None = None) -> dict | None:
         now_ms = int(time.time() * 1000) if now_ms is None else now_ms
+        self.purge_expired(now_ms=now_ms)
         with self._lock:
             row = self._db.execute(
                 "SELECT id,latitude,longitude,accuracy_m,observed_at_ms,provider "
@@ -141,6 +156,7 @@ class LastSeenStore:
     def recent(self, limit: int = 100) -> list[dict]:
         """Bounded, read-only real GNSS history. Never call stored fixes LIVE."""
         limit = max(1, min(int(limit), 100))
+        self.purge_expired()
         with self._lock:
             rows = self._db.execute(
                 "SELECT id,latitude,longitude,accuracy_m,observed_at_ms,provider "
@@ -156,6 +172,7 @@ class LastSeenStore:
         ]
 
     def pending(self, limit: int = 100) -> list[tuple[int, LocationFix]]:
+        self.purge_expired()
         with self._lock:
             rows = self._db.execute(
                 "SELECT id,latitude,longitude,accuracy_m,observed_at_ms,provider "
@@ -227,6 +244,7 @@ class LocationPoller:
     def _loop(self) -> None:
         while not self._stop.is_set():
             try:
+                self.tracking.store.purge_expired()
                 self.tracking.refresh()
             except (OSError, ValueError, RuntimeError):
                 # A missing receiver must not terminate the desktop application.
