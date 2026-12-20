@@ -155,7 +155,8 @@ def test_recovery_bad_code_counts_toward_five_attempt_limit(tmp_path):
         created = client.post("/v1/accounts/verify-email", json={"token": reg}).json()
         account, correct_code = created["account_id"], created["recovery_code"]
         client.post("/v1/accounts/recover", json={"email": "owner@example.com"})
-        token = sent[-1][2].splitlines()[2]
+        token = sent[-1][2].splitlines()[4]
+        assert "Account ID: " + account in sent[-1][2]
         key = Ed25519PrivateKey.generate()
         device = str(uuid.uuid4())
         for _ in range(5):
