@@ -152,8 +152,12 @@ export async function verifyCustomerEmail(token, billingUrl) {
 
 /** Request an email challenge for account recovery; response does not reveal whether the email exists. */
 export async function requestAccountRecovery(email, billingUrl) {
-  if (typeof email !== 'string' || !/^[^\s@<>]{1,64}@[^\s@<>]{1,189}\.[^\s@<>]{2,63}$/.test(email.trim()))
+  if (
+    typeof email !== 'string' ||
+    !/^[^\s@<>]{1,64}@[^^\s@<>]{1,189}\.[^\s@<>]{2,63}$/.test(email.trim())
+  ) {
     throw new LicenseUnavailable('Enter a valid email address');
+  }
   const response = await post(billingUrl, '/v1/accounts/recover', { email: email.trim() });
   if (response.accepted !== true) throw new LicenseUnavailable('Recovery request was not accepted');
   return response;
