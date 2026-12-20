@@ -182,3 +182,23 @@ def test_recovery_bad_code_counts_toward_five_attempt_limit(tmp_path):
             "SELECT attempts FROM account_email_challenges WHERE token_hash=?",
             (hashlib.sha256(token.encode()).hexdigest(),)).fetchone()
         assert row["attempts"] == 5
+
+
+
+def test_successful_verification_invalidates_parallel_registration_links(tmp_path):
+    sent = []
+    app = context(tmp_path, sender=lambda *args: sent.append(args))
+    with TestClient(app) as client:
+        for _ in range(2):
+            result = client.post("/v1/accounts/register", json={"email": "owner@example.com"})
+            assert result.status_code == 200
+        first = sent[0][2].splitlines()[2]
+        second = sent[1][2].splitlines()[2]
+        assert first != second
+        assert client.post("/v1/accounts/verify-email", json={"token": first}).status_code == 200
+        assert client.post("/v1/accounts/verify-email", json={"token": second}).status_code == 403
+        remaining = app.state.store.db.execute(
+            "SELECT COUNT(*) FROM account_email_challenges "
+            "WHERE email='owner@example.com' AND purpose='verify_email' AND consumed_at IS NULL"
+        ).fetchone()[0]
+        assert remaining == 0
