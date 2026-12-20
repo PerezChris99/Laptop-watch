@@ -1,4 +1,5 @@
 import threading
+import time
 
 import pytest
 
@@ -45,9 +46,9 @@ def test_retention_worker_records_cleanup_errors_without_crashing():
         worker.run_once()
     worker.start()
     assert store.called.wait(timeout=2)
-    deadline = __import__("time").monotonic() + 2
-    while worker.last_error is None and __import__("time").monotonic() < deadline:
-        __import__("time").sleep(0.01)
+    deadline = time.monotonic() + 2
+    while worker.last_error is None and time.monotonic() < deadline:
+        time.sleep(0.01)
     worker.stop()
     assert worker.last_error == "OSError"
 
