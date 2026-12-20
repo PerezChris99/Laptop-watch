@@ -929,15 +929,17 @@ def create_app(*, db_path: str, webhook_secret: str, checkout_secret: str,
         token = identity_store.begin_challenge(email, 'recover_account', now())
         if token is not None:
             try:
+                account_reference = identity_store.challenge_account_id(token, now())
+                if account_reference is None:
+                    identity_store.discard_challenge(token)
+                    return {'accepted': True, 'message': 'If a verified account matches, a recovery email has been sent.'}
                 await asyncio.to_thread(
                     email_sender, email, 'LaptopWatch account recovery',
+                    'Account ID: ' + account_reference + '\n\n'
                     'Use this one-time recovery email token together with your offline '
                     'recovery code and a newly paired phone. It expires in 15 minutes.\n\n' + token +
                     '\n\nIf you did not request recovery, ignore this message. '
                     'Your currently enrolled devices remain active unless recovery completes.')
-            except Exception as exc:
-                identity_store.discard_challenge(token)
-                raise HTTPException(503, 'Recovery email could not be delivered') from exc
         return {'accepted': True, 'message': 'If a verified account matches, a recovery email has been sent.'}
 
     @app.post('/v1/accounts/complete-recovery')
