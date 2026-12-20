@@ -113,7 +113,7 @@ class LaptopWatchRelayModule(private val context: ReactApplicationContext) :
 
 class LaptopWatchRelayPackage : ReactPackage {
     override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> =
-        listOf(LaptopWatchRelayModule(context), LaptopWatchPushModule(context))
+        listOf(LaptopWatchRelayModule(context))
 
     override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> =
         emptyList()
