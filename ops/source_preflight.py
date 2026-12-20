@@ -99,6 +99,7 @@ def native_contract() -> None:
             "LaptopWatchPinnedPackage()", "LaptopWatchForegroundPackage()",
             "LaptopWatchEvidencePackage()", "LaptopWatchEvidenceManagementPackage()",
             "LaptopWatchRelayPackage()", "LaptopWatchDiscoveryPackage()",
+            "BuildConfig.LAPTOPWATCH_FCM_ENABLED", "LaptopWatchPushPackage",
         ),
         "mobile/android/app/src/main/AndroidManifest.xml": (
             "LaptopWatchForegroundService", "LaptopWatchFcmService",
@@ -154,10 +155,13 @@ def native_contract() -> None:
             "state !== 'active' && selectedMedia",
         ),
         "mobile/android/app/build.gradle": (
-            "laptopwatchFcmEnabled", "google-services.json",
+            "laptopwatchFcmEnabled", "google-services.json", "src/fcm/java",
         ),
-        "mobile/android/app/src/main/java/com/kc/laptopwatch/LaptopWatchFcmService.kt": (
+        "mobile/android/app/src/fcm/java/com/kc/laptopwatch/LaptopWatchFcmService.kt": (
             "token_sync_pending", "onNewToken",
+        ),
+        "mobile/android/app/src/fcm/java/com/kc/laptopwatch/LaptopWatchPushModule.kt": (
+            "FirebaseApp", "FirebaseMessaging", "LaptopWatchPushPackage",
         ),
         "mobile/src/notifications/push.js": (
             "reconcilePushOnForeground", "acknowledgeTokenSync",
