@@ -123,7 +123,8 @@ def test_recovery_requires_email_token_recovery_code_and_new_device_signature(tm
         assert enroll(old_device, old_key, old_invite).status_code == 200
 
         assert client.post("/v1/accounts/recover", json={"email": "owner@example.com"}).json()["accepted"]
-        recovery_token = sent[-1][2].splitlines()[2]
+        assert "Account ID: " + account in sent[-1][2]
+        recovery_token = sent[-1][2].splitlines()[4]
         nonce, timestamp, pub = enc(secrets.token_bytes(16)), NOW, enc(public(new_key))
         email_digest = hashlib.sha256(recovery_token.encode("ascii")).hexdigest()
         recovery_digest = hashlib.sha256(recovery.encode("ascii")).hexdigest()
