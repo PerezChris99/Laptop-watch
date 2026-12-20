@@ -66,7 +66,7 @@ def test_verified_email_creates_one_time_invite_and_offline_recovery_code(tmp_pa
         timestamp, nonce = NOW, enc(secrets.token_bytes(16))
         pub = enc(public(key))
         digest = hashlib.sha256(invite.encode("ascii")).hexdigest()
-        message = (f"LW-ENROLL-1\\n{account}\\n{device}\\n{pub}\\n"
+        message = (f"LW-ENROLL-1\n{account}\\n{device}\\n{pub}\\n"
                    f"{timestamp}\\n{nonce}\\n{digest}\\n").encode()
         enrollment = client.post("/v1/accounts/enroll", json={
             "account_id": account, "device_id": device, "public_key": pub,
@@ -114,7 +114,7 @@ def test_recovery_requires_email_token_recovery_code_and_new_device_signature(tm
         def enroll(device, key, invite):
             timestamp, nonce, pub = NOW, enc(secrets.token_bytes(16)), enc(public(key))
             digest = hashlib.sha256(invite.encode("ascii")).hexdigest()
-            message = (f"LW-ENROLL-1\\n{account}\\n{device}\\n{pub}\\n"
+            message = (f"LW-ENROLL-1\n{account}\\n{device}\\n{pub}\\n"
                        f"{timestamp}\\n{nonce}\\n{digest}\\n").encode()
             return client.post("/v1/accounts/enroll", json={
                 "account_id": account, "device_id": device, "public_key": pub,
