@@ -158,6 +158,12 @@ def native_contract() -> None:
         ),
         "mobile/android/app/build.gradle": (
             "laptopwatchFcmEnabled", "google-services.json", "src/fcm/java",
+            "laptopwatchCommercialBuild", "verifyLaptopWatchCommercialIssuer",
+            "license_trust.py", "trust.js",
+        ),
+        "mobile/ios/LaptopWatchMobile.xcodeproj/project.pbxproj": (
+            "Verify commercial issuer pins when requested",
+            "LW_COMMERCIAL_BUILD", "provision_license_issuer.py",
         ),
         "mobile/android/app/src/fcm/java/com/kc/laptopwatch/LaptopWatchFcmService.kt": (
             "token_sync_pending", "onNewToken",
