@@ -128,8 +128,8 @@ def test_recovery_requires_email_token_recovery_code_and_new_device_signature(tm
         nonce, timestamp, pub = enc(secrets.token_bytes(16)), NOW, enc(public(new_key))
         email_digest = hashlib.sha256(recovery_token.encode("ascii")).hexdigest()
         recovery_digest = hashlib.sha256(recovery.encode("ascii")).hexdigest()
-        challenge = (f"LW-RECOVER-1\n{account}\\n{new_device}\\n{pub}\\n"
-                     f"{timestamp}\\n{nonce}\\n{email_digest}\\n{recovery_digest}\\n").encode()
+        challenge = (f"LW-RECOVER-1\n{account}\n{new_device}\n{pub}\n"
+                     f"{timestamp}\n{nonce}\n{email_digest}\n{recovery_digest}\n").encode()
         body = {
             "account_id": account, "device_id": new_device, "public_key": pub,
             "email_token": recovery_token, "recovery_code": recovery,
