@@ -203,6 +203,10 @@ See [scenarios](docs/SCENARIOS.md), [architecture](docs/ARCHITECTURE.md),
 [status](docs/STATUS.md) and [commercial policy drafts](docs/commercial/).
 
 
+### Customer identity lifecycle update — 20 December 2026
+
+Self-service customer signup now uses one-time email verification; device enrollment uses a separate high-entropy invitation. Account recovery requires a second offline recovery code and proof from a newly paired phone, revokes previous device keys and rotates the recovery code. The feature fails closed until secure SMTP delivery is configured. This is source integration, not live email-provider or physical-device acceptance.
+
 ### 16 November 2026 engineering update
 
 Account closure now has a persisted merchant cancellation queue,
