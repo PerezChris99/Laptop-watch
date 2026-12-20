@@ -128,7 +128,7 @@ def test_recovery_requires_email_token_recovery_code_and_new_device_signature(tm
         nonce, timestamp, pub = enc(secrets.token_bytes(16)), NOW, enc(public(new_key))
         email_digest = hashlib.sha256(recovery_token.encode("ascii")).hexdigest()
         recovery_digest = hashlib.sha256(recovery.encode("ascii")).hexdigest()
-        challenge = (f"LW-RECOVER-1\\n{account}\\n{new_device}\\n{pub}\\n"
+        challenge = (f"LW-RECOVER-1\n{account}\\n{new_device}\\n{pub}\\n"
                      f"{timestamp}\\n{nonce}\\n{email_digest}\\n{recovery_digest}\\n").encode()
         body = {
             "account_id": account, "device_id": new_device, "public_key": pub,
@@ -164,7 +164,7 @@ def test_recovery_bad_code_counts_toward_five_attempt_limit(tmp_path):
             bad_code = enc(secrets.token_bytes(32))
             email_digest = hashlib.sha256(token.encode()).hexdigest()
             recovery_digest = hashlib.sha256(bad_code.encode()).hexdigest()
-            msg = (f"LW-RECOVER-1\\n{account}\\n{device}\\n{pub}\\n"
+            msg = (f"LW-RECOVER-1\n{account}\\n{device}\\n{pub}\\n"
                    f"{timestamp}\\n{nonce}\\n{email_digest}\\n{recovery_digest}\\n").encode()
             result = client.post("/v1/accounts/complete-recovery", json={
                 "account_id": account, "device_id": device, "public_key": pub,
