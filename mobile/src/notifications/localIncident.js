@@ -6,8 +6,10 @@ import { AppState, NativeModules, Platform } from 'react-native';
 
 /** @returns {boolean} */
 export function iosIncidentAlertsAvailable() {
-  return Platform.OS === 'ios' &&
-    typeof NativeModules.LaptopWatchPinnedTransport?.notifyVerifiedIncident === 'function';
+  return (
+    Platform.OS === 'ios' &&
+    typeof NativeModules.LaptopWatchPinnedTransport?.notifyVerifiedIncident === 'function'
+  );
 }
 
 /** @param {number} incidentId @returns {Promise<boolean>} */

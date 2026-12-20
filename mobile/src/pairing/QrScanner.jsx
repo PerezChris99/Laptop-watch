@@ -18,12 +18,20 @@ export function QrScanner({ onAccepted }) {
 
   useEffect(() => {
     let active = true;
-    askQrCameraPermission().then((allowed) => {
-      if (!active) return;
-      setGranted(allowed);
-      if (!allowed) setFailure('Camera permission denied. Enable it in system settings to scan pairing QR.');
-    }).catch(() => { if (active) setFailure('QR scanner permission could not be obtained'); });
-    return () => { active = false; processed.current = true; };
+    askQrCameraPermission()
+      .then((allowed) => {
+        if (!active) return;
+        setGranted(allowed);
+        if (!allowed)
+          setFailure('Camera permission denied. Enable it in system settings to scan pairing QR.');
+      })
+      .catch(() => {
+        if (active) setFailure('QR scanner permission could not be obtained');
+      });
+    return () => {
+      active = false;
+      processed.current = true;
+    };
   }, []);
 
   const scanned = (event) => {
@@ -40,10 +48,22 @@ export function QrScanner({ onAccepted }) {
     }
   };
 
-  return <View>
-    {granted ? <Camera style={styles.camera} scanBarcode onReadCode={scanned}
-      showFrame={true} frameColor={tokens.colors.gold} laserColor={tokens.colors.blue} /> : null}
-    <Text style={styles.feedback}>{failure || 'Point the camera at the live pairing QR displayed on your laptop.'}</Text>
-  </View>;
+  return (
+    <View>
+      {granted ? (
+        <Camera
+          style={styles.camera}
+          scanBarcode
+          onReadCode={scanned}
+          showFrame={true}
+          frameColor={tokens.colors.gold}
+          laserColor={tokens.colors.blue}
+        />
+      ) : null}
+      <Text style={styles.feedback}>
+        {failure || 'Point the camera at the live pairing QR displayed on your laptop.'}
+      </Text>
+    </View>
+  );
 }
 QrScanner.propTypes = { onAccepted: PropTypes.func.isRequired };

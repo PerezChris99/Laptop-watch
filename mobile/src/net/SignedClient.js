@@ -4,14 +4,23 @@ import { bytesToUtf8, utf8ToBytes } from '@noble/hashes/utils';
 import { b64url, canonicalRequest, isPrivateIPv4, secureRandom16, sign } from '../crypto/protocol.js';
 
 const ROUTES = new Set([
-  'GET /api/status', 'POST /api/config/armed',
-  'POST /api/lock', 'POST /api/alarm', 'POST /api/warning/tts',
-  'GET /api/camera/frame', 'POST /api/camera/photo',
+  'GET /api/status',
+  'POST /api/config/armed',
+  'POST /api/lock',
+  'POST /api/alarm',
+  'POST /api/warning/tts',
+  'GET /api/camera/frame',
+  'POST /api/camera/photo',
   'GET /api/evidence/list',
-  'POST /api/camera/record/start', 'POST /api/camera/record/stop',
-  'POST /api/webrtc/offer', 'POST /api/webrtc/stop',
-  'GET /api/location/last-seen', 'GET /api/location/history', 'POST /api/location/refresh',
-  'POST /api/incidents/query', 'POST /api/incidents/clear',
+  'POST /api/camera/record/start',
+  'POST /api/camera/record/stop',
+  'POST /api/webrtc/offer',
+  'POST /api/webrtc/stop',
+  'GET /api/location/last-seen',
+  'GET /api/location/history',
+  'POST /api/location/refresh',
+  'POST /api/incidents/query',
+  'POST /api/incidents/clear',
   'POST /api/config/person-monitor',
 ]);
 
@@ -21,7 +30,11 @@ const ROUTES = new Set([
 
 export class GatewayError extends Error {
   /** @param {string} code @param {string} message */
-  constructor(code, message) { super(message); this.name = 'GatewayError'; this.code = code; }
+  constructor(code, message) {
+    super(message);
+    this.name = 'GatewayError';
+    this.code = code;
+  }
 }
 
 /** @param {number} status @returns {string} */
@@ -35,7 +48,7 @@ function classify(status) {
   return 'HTTP_ERROR';
 }
 
-/** JSON body uses the bytes sent over transport; never hash a regenerated string. 
+/** JSON body uses the bytes sent over transport; never hash a regenerated string.
  * @param {unknown} payload
  * @returns {Uint8Array}
  */
@@ -52,12 +65,19 @@ export function jsonBody(payload) {
  * @returns {object}
  */
 export function buildSignedRequest(paired, method, path, body) {
-  if (!isPrivateIPv4(paired.host) || !Number.isInteger(paired.port) ||
-      paired.port < 1024 || paired.port > 65535 ||
-      !/^[a-f0-9]{64}$/.test(paired.tlsFingerprint)) {
+  if (
+    !isPrivateIPv4(paired.host) ||
+    !Number.isInteger(paired.port) ||
+    paired.port < 1024 ||
+    paired.port > 65535 ||
+    !/^[a-f0-9]{64}$/.test(paired.tlsFingerprint)
+  ) {
     throw new GatewayError('INVALID_PAIRING', 'No valid certificate-pinned LAN pairing');
   }
-  if (!ROUTES.has(`${method} ${path}`) && !/^GET \/api\/evidence\/(photo|video)\/[a-f0-9]{32}$/.test(`${method} ${path}`)) {
+  if (
+    !ROUTES.has(`${method} ${path}`) &&
+    !/^GET \/api\/evidence\/(photo|video)\/[a-f0-9]{32}$/.test(`${method} ${path}`)
+  ) {
     throw new GatewayError('FORBIDDEN', 'Unknown or unsupported gateway route');
   }
   const nonce = b64url(secureRandom16());
@@ -68,7 +88,9 @@ export function buildSignedRequest(paired, method, path, body) {
     host: paired.host,
     port: paired.port,
     tlsFingerprint: paired.tlsFingerprint,
-    method, path, body,
+    method,
+    path,
+    body,
     headers: {
       'X-LaptopWatch-Device': paired.deviceId,
       'X-LaptopWatch-Nonce': nonce,
@@ -101,8 +123,11 @@ export class SignedClient {
     if (body.length > 65536) throw new GatewayError('BODY_TOO_LARGE', 'Request exceeded 64 KiB');
     const request = buildSignedRequest(this.paired, method, path, body);
     let response;
-    try { response = await this.transport.sendPinned(request); }
-    catch (_) { throw new GatewayError('UNAVAILABLE', 'Paired laptop unavailable or TLS pin mismatch'); }
+    try {
+      response = await this.transport.sendPinned(request);
+    } catch (_) {
+      throw new GatewayError('UNAVAILABLE', 'Paired laptop unavailable or TLS pin mismatch');
+    }
     if (response.status < 200 || response.status >= 300) {
       throw new GatewayError(classify(response.status), `Laptop rejected request (HTTP ${response.status})`);
     }
@@ -110,16 +135,23 @@ export class SignedClient {
   }
 
   /** @returns {Promise<object>} */
-  async status() { return this.json('GET', '/api/status'); }
+  async status() {
+    return this.json('GET', '/api/status');
+  }
 
   /** @param {boolean} armed @returns {Promise<object>} */
-  async arm(armed) { return this.json('POST', '/api/config/armed', { armed }); }
+  async arm(armed) {
+    return this.json('POST', '/api/config/armed', { armed });
+  }
 
   /** @param {'lock'|'alarm'|'photo'|'recordStart'|'recordStop'} operation @returns {Promise<object>} */
   async action(operation) {
     const paths = {
-      lock: '/api/lock', alarm: '/api/alarm', photo: '/api/camera/photo',
-      recordStart: '/api/camera/record/start', recordStop: '/api/camera/record/stop',
+      lock: '/api/lock',
+      alarm: '/api/alarm',
+      photo: '/api/camera/photo',
+      recordStart: '/api/camera/record/start',
+      recordStop: '/api/camera/record/stop',
     };
     if (!paths[operation]) throw new GatewayError('FORBIDDEN', 'Invalid action');
     // Never retry non-idempotent actions, including lock and alarm.
@@ -138,30 +170,43 @@ export class SignedClient {
 
   /** @param {{auto_snapshot:boolean,auto_record:boolean,auto_alarm:boolean}} options @returns {Promise<object>} */
   async configurePersonMonitor(options) {
-    if (!options || ['auto_snapshot','auto_record','auto_alarm'].some((field) =>
-      typeof options[field] !== 'boolean')) {
+    if (
+      !options ||
+      ['auto_snapshot', 'auto_record', 'auto_alarm'].some((field) => typeof options[field] !== 'boolean')
+    ) {
       throw new GatewayError('INVALID_REQUEST', 'Person monitor requires three explicit boolean settings');
     }
     return this.json('POST', '/api/config/person-monitor', {
-      auto_snapshot: options.auto_snapshot, auto_record: options.auto_record,
+      auto_snapshot: options.auto_snapshot,
+      auto_record: options.auto_record,
       auto_alarm: options.auto_alarm,
     });
   }
 
   /** @returns {Promise<object>} */
-  async clearIncidents() { return this.json('POST', '/api/incidents/clear'); }
+  async clearIncidents() {
+    return this.json('POST', '/api/incidents/clear');
+  }
 
   /** @returns {Promise<object>} */
-  async refreshLocation() { return this.json('POST', '/api/location/refresh'); }
+  async refreshLocation() {
+    return this.json('POST', '/api/location/refresh');
+  }
 
   /** @returns {Promise<object>} */
-  async evidenceIndex() { return this.json('GET', '/api/evidence/list'); }
+  async evidenceIndex() {
+    return this.json('GET', '/api/evidence/list');
+  }
 
   /** @returns {Promise<object>} */
-  async lastSeen() { return this.json('GET', '/api/location/last-seen'); }
+  async lastSeen() {
+    return this.json('GET', '/api/location/last-seen');
+  }
 
   /** @returns {Promise<object>} */
-  async locationHistory() { return this.json('GET', '/api/location/history'); }
+  async locationHistory() {
+    return this.json('GET', '/api/location/history');
+  }
 
   /** @param {number} afterId @returns {Promise<object>} */
   async incidents(afterId = 0) {
@@ -175,8 +220,11 @@ export class SignedClient {
       throw new GatewayError('INVALID_RESPONSE', 'Gateway response exceeded JSON size limit');
     }
     let parsed;
-    try { parsed = JSON.parse(bytesToUtf8(response.body)); }
-    catch (_) { throw new GatewayError('INVALID_RESPONSE', 'Invalid gateway JSON response'); }
+    try {
+      parsed = JSON.parse(bytesToUtf8(response.body));
+    } catch (_) {
+      throw new GatewayError('INVALID_RESPONSE', 'Invalid gateway JSON response');
+    }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       throw new GatewayError('INVALID_RESPONSE', 'Invalid gateway response shape');
     }

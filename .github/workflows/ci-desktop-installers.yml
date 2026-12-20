@@ -1,0 +1,63 @@
+name: Desktop native installer builds
+
+on:
+  pull_request:
+  push:
+    branches: ["main", "work/**", "fix/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-installers-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bundle:
+    name: Unsigned Tauri bundle (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # 1.100.1
+        with:
+          toolchain: 1.100.1
+      - name: Install Linux Tauri dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential curl wget file patchelf libssl-dev \
+            libgtk-3-dev libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+      - name: Install hash-locked desktop sidecar dependencies
+        run: |
+          python -m pip install --require-hashes -r desktop/src-python/requirements.lock
+      - name: Build platform-native Python sidecar and icons
+        run: python desktop/scripts/prepare_sidecar.py
+      - name: Install locked desktop dependencies
+        working-directory: desktop
+        run: npm ci
+      - name: Build unsigned native installer bundle
+        working-directory: desktop
+        run: npm run tauri build
+      - name: Upload unsigned installer artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: laptopwatch-desktop-${{ runner.os }}
+          path: desktop/src-tauri/target/release/bundle
+          if-no-files-found: error
+          retention-days: 14

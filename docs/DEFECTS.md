@@ -218,3 +218,55 @@ subject/biometric classifications, virtual unlock, fabricated GNSS readings
 and simulated geofence/tamper controls; these are not real authenticated
 security features and are NOT parity requirements. Existing Kotlin app/
 remains; remove it only after green acceptance and explicit owner approval.
+
+
+## 20 December 2026 — current engineering branch findings
+
+The historical baseline tables above describe the retired implementation
+where their paths are explicitly marked historical. The current engineering
+branch is `work/prod-readiness-2026-12-20`; `main` remains unchanged.
+
+### Source/build repairs committed
+
+- WebRTC Android dependency updated to 155.0.2 after the R8 missing optional
+  class failure was found in the 155.0.1 release build.
+- iOS launch storyboard replaced with a simpler launch-only document;
+  a static source audit and regression tests now validate the storyboard
+  object graph before invoking Xcode.
+- Seven genuine dependency lockfiles were resolved and validator-checked.
+  No synthetic hashes or hand-created lock resolutions were used.
+- CI was changed to use locked installs and isolated hash-locked Python
+  environments; workflow action references and Rust toolchain were pinned.
+- A cross-platform unsigned Tauri installer build matrix was added.
+- Formatting checks are read-only; desktop and mobile source formatting was
+  repaired and verified through a one-time workflow, which has been removed.
+
+### Verification still required
+
+| Gate | Current evidence | Required result |
+|---|---|---|
+| Python engine, billing and relay | Hash-locked isolated GitHub Actions suites passed on the pre-format source revision | Repeat on final branch HEAD |
+| Source preflight and iOS static audit | Passed in the same Python workflow | Repeat on final branch HEAD |
+| Desktop/mobile formatting | Dedicated formatter verification passed | Final full CI confirmation |
+| Android release build | Root cause addressed by dependency upgrade; final build not yet accepted | Successful release assemble and unit tests |
+| iOS simulator build | Storyboard changed and direct ibtool validation added; final Xcode build not yet accepted | Successful ibtool and xcodebuild |
+| Rust | New pinned toolchain and committed lock | cargo fmt, test and clippy green |
+| Tauri installers | New Windows/macOS/Linux matrix | All three platform bundles build |
+| Physical runtime/security/performance | Not performed | Independent hardware, adversarial and soak evidence |
+
+The last complete CI attempt before the formatter repair was interrupted by
+the subsequent formatting commit. Its formatting failures are not native
+runtime failures. No Android/iOS native pass or all-platform installer pass
+is inferred from that interrupted run.
+
+### Product and external acceptance remain blocked
+
+The mobile issuer trust anchor is still intentionally blank. Public
+email-verified customer registration and recovery are not implemented;
+onboarding remains operator-invitation based. iOS background APNs push is
+not implemented, and iOS alerts are foreground-only. Real Paddle merchant
+acceptance, owner-hosted relay, Firebase, STUN/TURN, GNSS hardware, licensed
+person-model weights, signing certificates, legal terms, independent security
+review and performance/soak results remain outstanding.
+
+No security certification or production release approval is implied.

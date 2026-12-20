@@ -51,6 +51,41 @@ def audit(root: Path = ROOT, *, require_generated_icon: bool = False) -> list[st
     index = load('mobile/index.js')
     package_file = load('mobile/package.json')
     local_notifications = load('mobile/src/notifications/localIncident.js')
+    launch_storyboard = load(native + 'LaunchScreen.storyboard')
+
+    # Catch launch-screen defects before the native Xcode build. A storyboard
+    # is an Interface Builder document, not just arbitrary well-formed XML.
+    try:
+        launch = ET.fromstring(launch_storyboard)
+        if launch.tag != 'document' or launch.get('launchScreen') != 'YES':
+            errors.append('LaunchScreen.storyboard is not marked as a launch-screen document')
+        object_ids = [
+            element.get('id') for element in launch.iter()
+            if isinstance(element.tag, str) and element.get('id')
+        ]
+        seen: set[str] = set()
+        duplicates = sorted({value for value in object_ids
+                             if value in seen or seen.add(value)})
+        if duplicates:
+            errors.append('LaunchScreen.storyboard contains duplicate object IDs')
+        controllers = {
+            element.get('id') for element in launch.iter('viewController')
+            if element.get('id')
+        }
+        initial_controller = launch.get('initialViewController')
+        if not initial_controller or initial_controller not in controllers:
+            errors.append('LaunchScreen.storyboard references a missing initial view controller')
+        if not launch.findall('.//viewController/view'):
+            errors.append('LaunchScreen.storyboard has no root view')
+        known_ids = set(object_ids)
+        for constraint in launch.iter('constraint'):
+            for attribute in ('firstItem', 'secondItem'):
+                target = constraint.get(attribute)
+                if target and target not in known_ids:
+                    errors.append('LaunchScreen.storyboard contains a dangling constraint reference')
+                    break
+    except ET.ParseError:
+        errors.append('Invalid LaunchScreen.storyboard XML')
 
     try:
         info = plistlib.loads(info_text.encode('utf-8'))

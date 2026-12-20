@@ -81,16 +81,23 @@ export async function startLiveView(client, onStream, options = {}) {
       throw new Error('No usable WebRTC video offer');
     }
     const answer = await client.json('POST', '/api/webrtc/offer', {
-      sdp: current.sdp, type: 'offer', include_audio: options.includeAudio === true || options.talkback === true,
+      sdp: current.sdp,
+      type: 'offer',
+      include_audio: options.includeAudio === true || options.talkback === true,
     });
-    if (answer.type !== 'answer' || typeof answer.sdp !== 'string' ||
-        answer.media_encryption !== 'DTLS-SRTP') {
+    if (
+      answer.type !== 'answer' ||
+      typeof answer.sdp !== 'string' ||
+      answer.media_encryption !== 'DTLS-SRTP'
+    ) {
       throw new Error('Invalid or unencrypted WebRTC answer');
     }
     await peer.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: answer.sdp }));
     return {
       peer,
-      get stream() { return stream; },
+      get stream() {
+        return stream;
+      },
       stop: async () => {
         stopped = true;
         onStream(null);

@@ -19,12 +19,14 @@ export function pinnedTransport() {
       }
       const encoded = fromByteArray(request.body);
       const out = await native.sendPinned({
-        ...request, bodyBase64: encoded, body: undefined,
+        ...request,
+        bodyBase64: encoded,
+        body: undefined,
       });
       if (!out || !Number.isInteger(out.status) || typeof out.bodyBase64 !== 'string') {
         throw new Error('Untrusted native transport response');
       }
-      if (out.bodyBase64.length > (request.maxResponseBytes * 2 + 8)) {
+      if (out.bodyBase64.length > request.maxResponseBytes * 2 + 8) {
         throw new Error('Native response exceeded declared maximum');
       }
       return { status: out.status, body: toByteArray(out.bodyBase64), contentType: out.contentType || '' };

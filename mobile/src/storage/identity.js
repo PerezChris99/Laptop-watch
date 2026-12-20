@@ -9,13 +9,18 @@ const SERVICE = 'com.kc.laptopwatch.pairing';
 
 /** @param {object} identity @returns {Promise<void>} */
 export async function saveIdentity(identity) {
-  if (!identity || !(identity.privateSeed instanceof Uint8Array) ||
-      identity.privateSeed.length !== 32 || identity.tlsFingerprint?.length !== 64) {
+  if (
+    !identity ||
+    !(identity.privateSeed instanceof Uint8Array) ||
+    identity.privateSeed.length !== 32 ||
+    identity.tlsFingerprint?.length !== 64
+  ) {
     throw new Error('Cannot persist invalid pairing identity');
   }
   const serialized = JSON.stringify({ ...identity, privateSeed: b64url(identity.privateSeed) });
   const ok = await Keychain.setGenericPassword('paired', serialized, {
-    service: SERVICE, accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+    service: SERVICE,
+    accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
   });
   if (!ok) throw new Error('Secure device storage unavailable; pairing not saved');
 }

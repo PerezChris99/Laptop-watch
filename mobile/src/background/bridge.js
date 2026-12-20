@@ -22,13 +22,18 @@ export async function startForegroundConnection(consent, paired) {
   if (!native || typeof native.start !== 'function') {
     throw new Error('BACKGROUND_CONNECTION_NOT_AVAILABLE');
   }
-  if (!paired.approved || !isPrivateIPv4(paired.host) ||
-      !/^[a-f0-9]{64}$/.test(paired.tlsFingerprint) ||
-      paired.privateSeed?.length !== 32) {
+  if (
+    !paired.approved ||
+    !isPrivateIPv4(paired.host) ||
+    !/^[a-f0-9]{64}$/.test(paired.tlsFingerprint) ||
+    paired.privateSeed?.length !== 32
+  ) {
     throw new Error('INVALID_SIGNED_PAIRING');
   }
   await native.start({
-    deviceId: paired.deviceId, host: paired.host, port: paired.port,
+    deviceId: paired.deviceId,
+    host: paired.host,
+    port: paired.port,
     tlsFingerprint: paired.tlsFingerprint,
     privateSeedB64: b64url(paired.privateSeed),
   });

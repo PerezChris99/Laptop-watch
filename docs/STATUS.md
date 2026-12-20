@@ -1,8 +1,9 @@
 # LaptopWatch — authoritative implementation status
 
-**Updated:** 15 November 2026  
+**Updated:** 20 December 2026  
 **Repository state:** owner-authorized source migration to React Native completed
-as a version-control decision; **release is STOP-SHIP**.
+as a version-control decision; release automation and authentic dependency locks
+have since been added on the active engineering branch; **release is STOP-SHIP**.
 
 This is a source inventory, not a test certificate. Latest code-level
 overhaul changes include PR #19 (authenticated desktop health response)
@@ -174,3 +175,51 @@ security/privacy assessment, performance/soak tests and release approval.
 
 The assistant workspace could not clone GitHub because DNS resolution failed.
 No tests, build results or performance data are claimed as passed.
+
+
+## 20 December 2026 — reproducible-build and CI hardening checkpoint
+
+**Active engineering branch:** `work/prod-readiness-2026-12-20`. The `main`
+release baseline has not been modified.
+
+Source/build-system changes now include:
+- Seven registry/tool-generated dependency locks committed on the engineering
+  branch: mobile and desktop npm, iOS CocoaPods, Rust Cargo, and three
+  SHA-256-hashed Python requirement sets. The repository's lock validators
+  accepted all seven resolutions (1,076 mobile npm packages, 411 desktop
+  npm packages, 478 Cargo packages, 97 Pod entries, and 60/26/32 Python
+  resolved dependencies respectively). These counts describe lock contents,
+  not a vulnerability or supplier trust audit.
+- CI installs mobile and desktop JavaScript dependencies with `npm ci`,
+  iOS pods with deployment lock enforcement, Rust with `--locked`, and
+  Python test dependencies with `--require-hashes` in isolated desktop,
+  billing and relay environments.
+- GitHub Actions dependencies are pinned to immutable commit SHAs;
+  the Rust toolchain is pinned to 1.100.1.
+- Formatting checks are non-mutating. One-time formatting repair was run
+  against desktop and mobile UI sources; both formatter verification steps
+  passed. The temporary repair workflow was then removed.
+- Android WebRTC was upgraded from 155.0.1 to 155.0.2 to use the upstream
+  Android consumer rules addressing the missing R8 optional WebRTC class.
+- The iOS launch storyboard was simplified, and the iOS source audit now
+  validates its XML, initial controller, unique object IDs, root view and
+  constraint references before Xcode runs.
+- A separate unsigned Tauri packaging matrix was added for Windows, macOS
+  and Linux. Its completed platform results are still required.
+
+**Observed verification:** the hash-locked Python engine, billing and relay
+test suites, Python syntax compilation, iOS static source/privacy audit and
+cross-project source preflight passed in GitHub Actions on the pre-format
+source revision. The desktop/mobile Prettier verification steps passed in
+the dedicated formatter job. These are distinct checks; a fresh complete CI
+run on the final formatted branch head is still required.
+
+**Still STOP-SHIP:** no current, final-revision green result is yet recorded
+for Android release compilation, iOS simulator compilation, Rust tests and
+clippy, complete desktop UI checks and the three-platform Tauri installer
+matrix. Physical device acceptance, actual signed installers, merchant
+sandbox, external relay/FCM/TURN/GNSS provisioning, trusted issuer and
+release-approver keys, independent security review, legal approvals and
+performance/soak evidence remain outstanding.
+
+This checkpoint does not authorize sale, store submission or distribution.
