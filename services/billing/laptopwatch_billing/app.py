@@ -940,6 +940,9 @@ def create_app(*, db_path: str, webhook_secret: str, checkout_secret: str,
                     'recovery code and a newly paired phone. It expires in 15 minutes.\n\n' + token +
                     '\n\nIf you did not request recovery, ignore this message. '
                     'Your currently enrolled devices remain active unless recovery completes.')
+            except Exception as exc:
+                identity_store.discard_challenge(token)
+                raise HTTPException(503, 'Recovery email could not be delivered') from exc
         return {'accepted': True, 'message': 'If a verified account matches, a recovery email has been sent.'}
 
     @app.post('/v1/accounts/complete-recovery')
