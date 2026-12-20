@@ -24,7 +24,7 @@ from .person_detector import MotionPersonGate
 class IncidentStore:
     """Local, bounded incident journal; unlike a motion event, person is verified."""
     def __init__(self, path: str | Path, *, retention_days: int = 30, max_rows: int = 1000):
-        if not 1 <= retention_days <= 365:
+        if type(retention_days) is not int or not 1 <= retention_days <= 365:
             raise ValueError("Retention must be between 1 and 365 days")
         if not 10 <= max_rows <= 100_000:
             raise ValueError("Invalid max incident count")
