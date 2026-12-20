@@ -46,6 +46,11 @@ jobs:
             exit 0
           fi
           git commit -m "style(rust): apply rustfmt formatting"
+          # Retain the committed Rust source formatting only; discard any
+          # tool-generated working-tree output before the branch update.
+          git status --short
+          git reset --hard HEAD
+          git clean -fd
           git fetch origin "${{ github.ref_name }}"
           git rebase "origin/${{ github.ref_name }}"
           git push origin "HEAD:${{ github.ref_name }}"
