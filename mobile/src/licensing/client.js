@@ -154,7 +154,7 @@ export async function verifyCustomerEmail(token, billingUrl) {
 export async function requestAccountRecovery(email, billingUrl) {
   if (
     typeof email !== 'string' ||
-    !/^[^\s@<>]{1,64}@[^^\s@<>]{1,189}\.[^\s@<>]{2,63}$/.test(email.trim())
+    !/^[^\s@<>]{1,64}@[^\s@<>]{1,189}\.[^\s@<>]{2,63}$/.test(email.trim())
   ) {
     throw new LicenseUnavailable('Enter a valid email address');
   }
