@@ -6,7 +6,7 @@ import time
 import pytest
 from laptopwatch.tracking import LocationFix, LastSeenStore, GpsdReceiver, TrackingService
 
-NOW = 1_700_000_000_000
+NOW = int(time.time() * 1000)
 
 
 def good_fix(offset_ms=0):
@@ -107,3 +107,23 @@ def test_opt_in_location_poller_samples_and_stops(tmp_path):
     assert r.calls>=1
     assert s.latest() is None
     s.close()
+
+
+
+def test_local_location_retention_purges_expired_rows_and_pending_queue(tmp_path):
+    store = LastSeenStore(tmp_path / "retention.db", retention_days=2)
+    old = NOW - 3 * 86_400_000
+    store.add(LocationFix(0.3, 32.6, 8.0, old), now_ms=NOW)
+    store.add(LocationFix(0.4, 32.7, 9.0, NOW), now_ms=NOW)
+    assert len(store.pending()) == 2
+    assert store.purge_expired(now_ms=NOW) == 1
+    assert len(store.pending()) == 1
+    latest = store.latest(now_ms=NOW)
+    assert latest is not None and latest["latitude"] == 0.4
+    store.close()
+
+
+@pytest.mark.parametrize("retention", [0, -1, 366, True, 1.5, "30"])
+def test_local_location_retention_rejects_invalid_values(tmp_path, retention):
+    with pytest.raises(ValueError, match="between 1 and 365"):
+        LastSeenStore(tmp_path / f"invalid-retention-{retention}.db", retention_days=retention)
