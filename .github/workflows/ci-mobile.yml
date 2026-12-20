@@ -29,7 +29,7 @@ jobs:
           cache: npm
           cache-dependency-path: mobile/package-lock.json
       - name: Resolve a fresh mobile lockfile from the committed manifest
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+        run: rm -f package-lock.json && npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install exact resolved dependency graph
         run: npm ci
       - name: Preserve regenerated mobile lockfile for repository update
@@ -80,7 +80,7 @@ jobs:
           "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
       - name: Resolve a fresh mobile lockfile from the committed manifest
         working-directory: mobile
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+        run: rm -f package-lock.json && npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install React Native dependencies
         working-directory: mobile
         run: npm ci
@@ -106,7 +106,7 @@ jobs:
           xcrun --sdk iphoneos --show-sdk-version
       - name: Resolve a fresh mobile lockfile from the committed manifest
         working-directory: mobile
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+        run: rm -f package-lock.json && npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install React Native dependencies
         working-directory: mobile
         run: npm ci
