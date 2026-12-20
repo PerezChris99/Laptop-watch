@@ -1567,9 +1567,7 @@ export default function App() {
               perform(async () => {
                 const billing = normalizeBillingUrl(billingInput.trim());
                 const account = accountInput.trim().toLowerCase();
-                if (
-                  !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(account)
-                ) {
+                if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(account)) {
                   throw new Error('Enter the account ID included in the recovery email');
                 }
                 const replacement = await recoverCommercialAccount(
