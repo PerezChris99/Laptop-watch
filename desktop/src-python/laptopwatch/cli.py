@@ -19,6 +19,7 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from .audit import SignedAuditLog, AuditIntegrityError
 from .evidence import EvidenceRecorder
 from .tracking import GpsdReceiver, LastSeenStore, TrackingService, LocationPoller
+from .retention import RetentionWorker
 from .controller import NativeController
 from .gateway import GatewayState, create_app
 from .owner_health import create_owner_health_app
@@ -88,7 +89,10 @@ def main(argv: list[str] | None = None) -> int:
     serve.add_argument('--person-model-sha256', default=None,
                        help='Required checksum for the explicitly installed ONNX model')
     serve.add_argument('--person-confidence', type=float, default=0.60)
-    serve.add_argument('--incident-retention-days', type=int, default=30)
+    serve.add_argument('--incident-retention-days', type=int, default=30,
+                       help='Local verified-incident retention in days (1..365)')
+    serve.add_argument('--location-retention-days', type=int, default=30,
+                       help='Local GNSS history retention in days (1..365)')
     serve.add_argument('--incident-relay-url', default=None,
                        help='Opt-in encrypted person-event relay; requires --person-model')
     args = parser.parse_args(argv)
@@ -275,6 +279,10 @@ def main(argv: list[str] | None = None) -> int:
                 parser.error('port out of range')
             if not 1024 <= args.owner_health_port <= 65535 or args.owner_health_port == args.port:
                 parser.error('owner health port must be distinct from signed control port')
+            if not 1 <= args.incident_retention_days <= 365:
+                parser.error('--incident-retention-days must be between 1 and 365')
+            if not 1 <= args.location_retention_days <= 365:
+                parser.error('--location-retention-days must be between 1 and 365')
             if args.relay_url and not args.enable_gpsd:
                 parser.error('--relay-url requires real GNSS consent via --enable-gpsd')
             if args.incident_relay_url and args.person_model is None:
@@ -321,8 +329,16 @@ def main(argv: list[str] | None = None) -> int:
                     guard.alarm_controller = native
                 except (DetectorUnavailable, ValueError) as exc:
                     parser.error('Person detector unavailable: ' + str(exc))
-            location_store = LastSeenStore(state_dir / 'last_seen.db') if args.enable_gpsd else None
+            location_store = LastSeenStore(
+                state_dir / 'last_seen.db',
+                retention_days=args.location_retention_days,
+            ) if args.enable_gpsd else None
             tracking = TrackingService(location_store, GpsdReceiver()) if location_store is not None else None
+            retention_stores = [incidents]
+            if location_store is not None:
+                retention_stores.append(location_store)
+            retention_worker = RetentionWorker(retention_stores)
+            retention_worker.start()
             rtc = None
             try:
                 import aiortc
@@ -424,6 +440,7 @@ def main(argv: list[str] | None = None) -> int:
                     ssl_certfile=str(state_dir / 'tls_cert.pem'),
                     access_log=False, proxy_headers=False, server_header=False)
             finally:
+                retention_worker.stop()
                 tls_runtime_file.unlink(missing_ok=True)
                 if owner_server is not None:
                     owner_server.should_exit = True
