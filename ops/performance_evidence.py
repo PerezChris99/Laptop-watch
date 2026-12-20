@@ -214,6 +214,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--input", required=True, type=Path, help="Owner-captured measurement JSON")
     parser.add_argument("--raw-log", required=True, type=Path,
                         help="Original unmodified measurement log whose SHA-256 is recorded in the JSON")
+    parser.add_argument("--expected-build-sha", required=True,
+                        help="Exact release-candidate Git SHA being evaluated")
     parser.add_argument("--output", type=Path, help="Write evaluation JSON to this path")
     args = parser.parse_args(argv)
     try:
@@ -221,6 +223,10 @@ def main(argv: list[str] | None = None) -> int:
         source = json.loads(raw)
         if not isinstance(source, dict):
             raise EvidenceError("evidence input must be a JSON object")
+        if not re.fullmatch(r"[0-9a-f]{40}", args.expected_build_sha):
+            raise EvidenceError("expected build SHA must be a full lowercase Git SHA")
+        if source.get("build_sha") != args.expected_build_sha:
+            raise EvidenceError("evidence build_sha does not match the release candidate")
         if not args.raw_log.is_file():
             raise EvidenceError("the original raw measurement log is required")
         digest = hashlib.sha256()
