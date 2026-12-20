@@ -65,10 +65,12 @@ python ops/lock_dependencies.py  # nonzero until authentic locks exist
 
 Paddle webhooks require verified `transaction.completed` alongside
 subscription state for paid leases. Refund/chargeback adjustments suspend
-leases. Registered devices can request signed checkout authorizations,
-but live Paddle merchant credentials, buyer onboarding, payment UI,
-client-side entitlement enforcement, accurate renewal reconciliation and
-real financial acceptance remain **BLOCKED**. See
+leases. Email-verified account signup, one-use device enrollment and
+dual-factor account recovery are implemented in source and exposed in mobile
+Settings. Their email delivery remains **BLOCKED** until a trusted SMTP
+provider is provisioned and tested. Live Paddle merchant acceptance,
+independently pinned mobile issuer keys, native store billing, accurate
+renewal reconciliation and real financial acceptance remain **BLOCKED**. See
 [services/billing/README.md](../services/billing/README.md).
 
 ## 2. React Native JavaScript mobile
@@ -192,6 +194,20 @@ flows, not proven acceptance tests; expand and run them on real hardware.
 Current authoring did **not** execute these build, native, security or
 hardware commands. Log real successes and failures in `docs/DEFECTS.md`.
 
+## Customer email identity and recovery acceptance
+
+The source includes `POST /v1/accounts/register`,
+`POST /v1/accounts/verify-email`, `POST /v1/accounts/recover` and
+`POST /v1/accounts/complete-recovery`. Configure a real SMTP sender with
+STARTTLS or implicit TLS; confirm delivery, DMARC alignment, bounce handling
+and abuse response. Verify token expiry and single use, per-address mail
+limits, recovery's requirement for both emailed token and offline recovery
+code, replacement-device signature, revocation of all old device keys and
+rotation of the recovery code. Confirm account closure erases customer email
+identity and challenges while retaining only necessary billing tombstones.
+Source-level tests do not constitute acceptance of the actual email provider
+or handset workflow.
+
 ## Production commercial issuer pin (new)
 
 Before making a **paid** desktop build, obtain the Ed25519 issuer **public** key through an independently verified operator channel and put its canonical base64url 32-byte representation in a file outside source control. On a trusted release host run:
@@ -242,23 +258,24 @@ an independently signed manifest from an audited approver it remains BLOCKED.
 The manifest must match the exact clean Git revision, include all eight
 hashed evidence reports, and remain within its limited validity.
 
-On the 20 December 2026 engineering branch, seven genuine registry/tool-generated npm, Cargo, CocoaPods and SHA-256 Python lockfiles have been committed and accepted by the repository's validators. The CI pipeline now consumes those files using clean locked installs. This is reproducible dependency resolution, not a completed vulnerability, licence or supplier trust audit.
+Seven genuine registry/tool-generated npm, Cargo, CocoaPods and SHA-256 Python lockfiles are tracked and consumed by clean CI installs. The dependency audit workflow runs on pushes to `main` and `perez`, and pull requests into `main`. This is reproducible dependency resolution and a vulnerability policy gate, not a completed supplier-license, provenance or independent security audit.
 
 
-## 20 December 2026 — current branch status
+## 20 December 2026 — branch and CI policy
 
-The completion work is being carried out on
-`work/prod-readiness-2026-12-20`; do not confuse it with the unchanged
-`main` release baseline.
+Use only the existing `perez` branch for development. `main` is the
+integration/release baseline and receives validated work through pull
+requests. Do not create additional feature or audit branches. Historical
+branches may remain in Git history; they are not active development targets.
 
-All seven generated lockfiles are present and validated. The CI action
-references are pinned to immutable SHAs, Rust is pinned to 1.100.1, Python
-service tests use isolated hash-locked environments, formatting checks are
-non-mutating, and an unsigned Tauri build matrix covers Windows, macOS and
-Linux.
+The seven dependency lockfiles are present. CI action references are pinned
+to immutable SHAs, Rust is pinned, Python service tests use isolated
+hash-locked environments, formatting checks are non-mutating, and the
+unsigned Tauri build matrix covers Windows, macOS and Linux. The dependency
+audit enforces a high-severity full-tree threshold and a moderate-severity
+production-dependency threshold.
 
-The final full CI run must be performed after the formatting-only commit.
-Do not mark the Android release, iOS simulator, Rust, Tauri platform builds
-or native runtime as passed until the final commit's individual jobs report
-success. Physical device, signing, provider, legal and independent security
-acceptance remain separate release gates.
+Green CI is source/build/test evidence only. Physical-device acceptance,
+signed distribution, SMTP/Paddle/FCM/APNs provider acceptance, independent
+security review, measured performance, legal approval and final release
+sign-off remain separate stop-ship gates.
