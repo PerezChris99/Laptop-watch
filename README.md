@@ -10,13 +10,15 @@ React Native Android/iOS · Tauri + Rust desktop · Python signed gateway
 <img src="docs/images/hero_banner.jpg" alt="LaptopWatch product concept" width="100%" />
 </div>
 
-> **Engineering checkpoint — NOT READY FOR RELEASE.**
-> The owner authorized retiring the former Kotlin Compose app on
-> **14 November 2026**. The overhaul has one canonical React Native mobile app,
-> but neither its native builds nor cross-device security and performance have
-> been certified. The Android/iOS evidence vault source has since been
-> integrated; compiler, handset and at-rest acceptance remain unverified. Do not sell or distribute this revision as a finished
-> anti-theft product.
+> **Engineering checkpoint — NOT APPROVED FOR RELEASE.**
+> The former Kotlin Compose controller was retired on **14 November 2026**.
+> Current CI has passed the Python/service suites, desktop UI, Rust checks,
+> Android release compilation, iOS simulator compilation and unsigned Tauri
+> bundle builds for Windows, macOS and Linux. Full npm audits also report zero
+> known vulnerabilities in the current locked desktop and mobile graphs.
+> These are automated build and source checks, not physical-device, installer,
+> signing, penetration-test or operational acceptance. Do not sell or distribute
+> this revision as a finished anti-theft product.
 
 ## What it does
 
@@ -24,15 +26,24 @@ LaptopWatch lets the person controlling a laptop explicitly pair their phone,
 approve/revoke that phone on the laptop, and request signed actions while the
 laptop is awake and reachable. Users can arm or disarm visible protection,
 lock the OS, sound an alarm, send a spoken warning, request JPEG/MP4 evidence,
-view encrypted WebRTC media and examine recorded incidents. The person
+view encrypted WebRTC media on the paired local network and examine recorded incidents. The person
 detector needs a separately installed, licensed, SHA-256-verified ONNX model;
 it is not bundled or active by default.
 
 Opt-in GNSS needs a **real gpsd-compatible receiver**; stored and remotely
 retrieved fixes are clearly **LAST SEEN**, not guaranteed live tracking.
-An optional owner-hosted HTTPS relay transfers encrypted event metadata and
-can deliver Android FCM *hints*, never executable phone commands or proof of
-an incident. Internet streaming/TURN needs additional infrastructure.
+An optional owner-hosted HTTPS relay transfers signed, encrypted location and
+incident metadata and can deliver Android FCM *hints*, never executable phone
+commands or proof of an incident.
+
+**Current connectivity boundary:** phone-to-laptop controls, discovery and live
+WebRTC media are currently LAN-only. The native mobile pinned transport accepts
+private IPv4 laptop endpoints, and the mobile peer connection has no configured
+STUN/TURN servers. The optional location relay does not carry SDP signaling,
+video, audio or remote control. Live WAN streaming, WAN intercom and remote WAN
+control are **not implemented**; they require additional authenticated mobile/
+desktop signaling and ICE/TURN client work as well as provisioned relay
+infrastructure. A public relay URL alone does not enable these features.
 
 ### Intended flow
 
@@ -147,7 +158,7 @@ python -m pip install -e './desktop/src-python[test,media,discovery]'
 python -m pytest -q desktop/src-python/tests
 
 cd mobile
-npm install          # first dependency resolution; review/commit lockfile
+npm ci
 npm run test:protocol
 npm run test:ui
 npm run lint
@@ -157,9 +168,10 @@ cd android
 ```
 
 Desktop builds need Rust/Tauri prerequisites and the packaged Python sidecar;
-iOS requires macOS, Xcode and CocoaPods. Do not use `npm ci` until a reviewed
-lockfile has actually been created and committed. Credentials, signing
-identities, real hardware and live provider services are not included.
+iOS requires macOS, Xcode and CocoaPods (`pod install --deployment` uses the
+committed pod lock). The mobile and desktop npm graphs, Cargo graph, CocoaPods
+graph and Python service requirements are locked in the repository. Credentials,
+signing identities, real hardware and live provider services are not included.
 
 ### Strict local verification launcher
 
@@ -175,7 +187,10 @@ python ops/verify_release.py --mode full --json verification-results.json
 The full mode requires real reviewed dependency locks, Android SDK, Rust,
 Xcode on macOS and still marks physical/security/commercial sign-off as
 BLOCKED pending actual evidence. A source-only green result is never
-production approval. This repository does not include GitHub Actions.
+production approval. GitHub Actions now checks Python/services, desktop UI, Rust, mobile JavaScript,
+Android release compilation, iOS simulator compilation and unsigned
+Windows/macOS/Linux Tauri bundles. These workflows are not substitutes for
+signed distribution or physical-device acceptance.
 
 **Authoritative commands and stop-ship checklist:**
 [build and release runbook](docs/RELEASE_RUNBOOK.md) ·
@@ -184,9 +199,11 @@ production approval. This repository does not include GitHub Actions.
 
 ## Development and security policy
 
-- Develop and commit on `perez`, open a PR to `main`, merge after review and
-  fast-forward `perez` to the merged commit. No feature branches or CI
-  workflows without a separate decision.
+- Use short-lived, reviewable branches and pull requests into `main`.
+  Keep `main` as the release baseline and require the documented CI workflows
+  before release. Repository branch protection/rulesets still need to be
+  enabled by an owner; the presence of CI workflows does not enforce a merge
+  policy by itself.
 - Never commit identity files, Firebase configuration, signing keys, actual
   evidence, model weights or customer data. No unsafe certificate bypass,
   unauthenticated owner routes or automatic offline lock/alarm queue.
@@ -244,5 +261,7 @@ opt-in signed-incident sounds and dedicated iOS source checks. iOS 15.1+
 is the current deployment target. **No iPhone build/install was executed**.
 For exact Mac, iPhone, and Apple release steps see
 [iPhone installation and acceptance](docs/IOS_IPHONE_INSTALLATION.md).
-Apple signing, actual dependency locks, physical-device tests and
-background remote push/APNs remain separate production gates.
+The iOS simulator compile now passes in CI. Physical iPhone installation,
+Apple signing, TestFlight/App Store acceptance and background remote
+push/APNs remain separate gates; iOS APNs background push is not implemented
+in the current client.

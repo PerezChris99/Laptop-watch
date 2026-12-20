@@ -104,3 +104,21 @@ Keychain/SQLCipher, WebRTC, real media/export, local network prompts, Apple
 account/team signing, TestFlight, App Store policy, background APNs, and
 Android/iOS release acceptance. See
 [iPhone release instructions](IOS_IPHONE_INSTALLATION.md).
+
+
+## 20 December 2026 — build and network scope clarification
+
+Automated CI now demonstrates successful Python/service tests, mobile
+JavaScript tests, Android release compilation, iOS simulator compilation,
+desktop UI and Rust checks, and unsigned Windows/macOS/Linux Tauri bundle
+creation. The mobile and desktop npm dependency graphs are locked and the
+full npm audits report zero findings. These results do not imply that
+physical-device parity, at-rest key recovery, installer installation/update,
+or performance have been accepted.
+
+**Current network scope:** mobile pinned control transport is private-LAN-only;
+mobile WebRTC has no STUN/TURN configuration. The optional HTTPS relay
+transfers signed encrypted location/incident metadata and Android FCM hints
+only. WAN live media, WAN intercom and remote control are not implemented.
+The architecture documents the intended future WAN path separately from
+shipped capability.
