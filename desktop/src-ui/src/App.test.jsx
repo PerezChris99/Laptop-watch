@@ -7,7 +7,8 @@ vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn(async (command) => {
     if (command === 'initialize_companion') return '{}'
     if (command === 'suggest_lan_ip') return '192.168.1.20'
-    if (command === 'dashboard_snapshot') return JSON.stringify({ pending: [], devices: [], incidents: [] })
+    if (command === 'dashboard_snapshot')
+      return JSON.stringify({ pending: [], devices: [], incidents: [] })
     if (command === 'evidence_files') return []
     if (command === 'companion_health') return { running: false, last_error: null }
     if (command === 'location_snapshot') return JSON.stringify({ last_seen: null })
