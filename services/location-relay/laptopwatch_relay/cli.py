@@ -42,6 +42,13 @@ def main(argv=None):
             if not 1024<=args.port<=65535:
                 parser.error("port out of range")
             import uvicorn
+            raw_retention = os.environ.get("LW_RELAY_INCIDENT_RETENTION_DAYS", "30").strip()
+            try:
+                retention_days = int(raw_retention)
+            except ValueError:
+                parser.error("LW_RELAY_INCIDENT_RETENTION_DAYS must be an integer from 1 to 365")
+            if not 1 <= retention_days <= 365:
+                parser.error("LW_RELAY_INCIDENT_RETENTION_DAYS must be an integer from 1 to 365")
             # Only the reverse proxy should expose this container to WAN.
             project_id=os.environ.get("LAPTOPWATCH_FIREBASE_PROJECT_ID","").strip()
             provider=FirebaseProvider(project_id) if project_id else None
@@ -56,7 +63,8 @@ def main(argv=None):
                     policy=RelayLicensePolicy(issuer,owner)
                 except ValueError:
                     parser.error("Invalid commercial relay license configuration")
-            uvicorn.run(create_relay(registry,storage,push_provider=provider,license_policy=policy),host="0.0.0.0",
+            uvicorn.run(create_relay(registry,storage,push_provider=provider,license_policy=policy,
+                                     retention_days=retention_days),host="0.0.0.0",
                         port=args.port, access_log=False,proxy_headers=False)
     finally:
         storage.close()
