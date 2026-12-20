@@ -1421,9 +1421,9 @@ export default function App() {
             autoCapitalize="none"
             autoCorrect={false}
             accessibilityLabel="Customer account UUID"
-            placeholder="Customer account UUID supplied by operator"
+            placeholder="Account ID from your recovery email"
           />
-                    <TextInput
+          <TextInput
             style={{
               backgroundColor: c.surface,
               borderWidth: 1,
@@ -1441,7 +1441,7 @@ export default function App() {
             accessibilityLabel="Approved billing HTTPS hostname"
             placeholder="https://billing.example.com"
           />
-                    <TextInput
+          <TextInput
             style={{
               backgroundColor: c.surface,
               borderWidth: 1,
@@ -1468,7 +1468,9 @@ export default function App() {
                 await registerCustomerAccount(emailInput.trim(), billing);
                 await setPreference('commercial_billing_host', billing);
                 setBillingHost(billing);
-                setNotice('Check your email for a one-time verification token. The token expires in 15 minutes.');
+                setNotice(
+                  'Check your email for a one-time verification token. The token expires in 15 minutes.',
+                );
               })
             }
           />
@@ -1508,13 +1510,16 @@ export default function App() {
                 setInvitation(created.invite_code);
                 setRecoveryCode(created.recovery_code);
                 setEmailToken('');
-                setNotice('Email verified. Your one-time enrollment invitation is ready. Save the offline recovery code shown below.');
+                setNotice(
+                  'Email verified. Your one-time enrollment invitation is ready. Save the offline recovery code shown below.',
+                );
               })
             }
           />
           {recoveryCode ? (
             <ConsentNotice>
-              Save this offline recovery code somewhere separate from your phone. It is shown only now and rotates after a successful account recovery: {recoveryCode}
+              Save this offline recovery code somewhere separate from your phone. It is shown only now and
+              rotates after a successful account recovery: {recoveryCode}
             </ConsentNotice>
           ) : null}
           <SecondaryButton
@@ -1524,7 +1529,9 @@ export default function App() {
               perform(async () => {
                 const billing = normalizeBillingUrl(billingInput.trim());
                 await requestAccountRecovery(emailInput.trim(), billing);
-                setNotice('If the email belongs to a verified account, a recovery token and account ID will be sent. Your offline recovery code is also required.');
+                setNotice(
+                  'If the email belongs to a verified account, a recovery token and account ID will be sent. Your offline recovery code is also required.',
+                );
               })
             }
           />
@@ -1548,15 +1555,29 @@ export default function App() {
           />
           <SecondaryButton
             title="Recover account on this paired phone"
-            disabled={!paired?.approved || !accountInput.trim() || !emailToken.trim() || !recoveryCode.trim() || !billingInput.trim() || busy}
+            disabled={
+              !paired?.approved ||
+              !accountInput.trim() ||
+              !emailToken.trim() ||
+              !recoveryCode.trim() ||
+              !billingInput.trim() ||
+              busy
+            }
             onPress={() =>
               perform(async () => {
                 const billing = normalizeBillingUrl(billingInput.trim());
                 const account = accountInput.trim().toLowerCase();
-                if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(account))
+                if (
+                  !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(account)
+                ) {
                   throw new Error('Enter the account ID included in the recovery email');
+                }
                 const replacement = await recoverCommercialAccount(
-                  paired, account, billing, emailToken.trim(), recoveryCode.trim(),
+                  paired,
+                  account,
+                  billing,
+                  emailToken.trim(),
+                  recoveryCode.trim(),
                 );
                 await Promise.all([
                   setPreference('commercial_account', account),
@@ -1569,7 +1590,9 @@ export default function App() {
                 setRecoveryCode(replacement);
                 setInvitation('');
                 setPaidLease(null);
-                setNotice('Recovery completed. All previous enrolled phone keys were revoked. Save the replacement recovery code.');
+                setNotice(
+                  'Recovery completed. All previous enrolled phone keys were revoked. Save the replacement recovery code.',
+                );
               })
             }
           />
