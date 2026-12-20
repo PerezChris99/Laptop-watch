@@ -15,7 +15,7 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from laptopwatch.security import PairingRegistry, b64url, sign_request
 from laptopwatch_relay.app import RelayStore, create_relay
-from laptopwatch_relay.push import IncidentRelayStore
+from laptopwatch_relay.push import IncidentRelayStore, IncidentReport
 
 
 @pytest.fixture
