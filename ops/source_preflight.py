@@ -335,8 +335,8 @@ def design_and_python() -> None:
         "test_checkout_ticket_requires_live_validation_and_single_subscription_binding",
     ))
     require_file("services/location-relay/laptopwatch_relay/push.py", (
-        "retention_days", "purge_expired", "MIN_SAMPLES",
-    )) if False else None
+        "retention_days", "purge_expired",
+    ))
     require_file("services/location-relay/laptopwatch_relay/cli.py", (
         "LW_RELAY_INCIDENT_RETENTION_DAYS", "retention_days=retention_days",
     ))
