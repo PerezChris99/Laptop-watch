@@ -164,13 +164,7 @@ export async function requestAccountRecovery(email, billingUrl) {
 }
 
 /** Recover a registered account with email access, an offline code and a new device key. */
-export async function recoverCommercialAccount(
-  paired,
-  accountId,
-  billingUrl,
-  emailToken,
-  recoveryCode,
-) {
+export async function recoverCommercialAccount(paired, accountId, billingUrl, emailToken, recoveryCode) {
   identity(paired, accountId);
   if (typeof emailToken !== 'string' || typeof recoveryCode !== 'string') {
     throw new LicenseUnavailable('Email token and offline recovery code are required');
