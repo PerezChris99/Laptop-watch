@@ -38,9 +38,9 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e "./desktop/src-python[media,discovery,release]"
           python desktop/scripts/prepare_sidecar.py
-      - name: Resolve Rust packages
+      - name: Require committed Rust dependency lock
         working-directory: desktop/src-tauri
-        run: cargo generate-lockfile
+        run: test -s Cargo.lock
       - name: Rust formatting
         working-directory: desktop/src-tauri
         run: cargo fmt --all && cargo fmt --all -- --check
