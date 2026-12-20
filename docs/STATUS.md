@@ -20,7 +20,7 @@ and [the retirement record](KOTLIN_RETIREMENT.md).
 | Desktop UI | React/Vite, Tauri/Rust tray, autostart opt-in, single instance, bounded restarts, challenge-proven health | Rust + JS builds, signed installers, Windows/macOS/Linux lifecycle and soak |
 | Desktop engine | Python FastAPI signed pairing/commands, camera, incident model gate, audit, GNSS and chunked AES-GCM evidence vault | Complete pytest, keyring/evidence migration, webcam/MP4/WebRTC/audio, adversarial network and OS |
 | Relay/FCM | Owner-provisionable encrypted HTTPS metadata relay; Android FCM registration + rotation | DNS/HTTPS, identity/FCM credentials, delivery, backups, Doze/outage |
-| Persistence | SQLite nonce/replay/history; Keychain phone seeds + SQLCipher mobile cache | Key-loss/reinstall, migration, retention, deletion, backup and tamper tests |
+| Persistence | SQLite nonce/replay/history; Keychain phone seeds + SQLCipher mobile cache; configurable local desktop GNSS/incident retention worker and independently configurable relay retention | Key-loss/reinstall, migration, evidence purge, backup rotation/deletion and tamper tests |
 | Legal/commercial | Proprietary source LICENSE; Paddle billing backend, signed device leases, self-service email-verified signup, one-use device enrollment, dual-proof account recovery, account closure, mobile customer UI, SMTP adapter, configurable relay retention | Live SMTP/Paddle acceptance, release issuer pin, installed paid mobile entitlement proof, APNs, signed distribution, independent security/legal approval, stores/support |
 
 ## What was removed
