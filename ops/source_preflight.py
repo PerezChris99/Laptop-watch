@@ -152,6 +152,8 @@ def native_contract() -> None:
         "mobile/src/App.jsx": (
             "await purgePrivateEvidence()", "await clearCachedAlerts(", "reconcilePushOnForeground",
             "closeCommercialAccount", "Permanently close commercial account",
+            "registerCustomerAccount", "verifyCustomerEmail", "requestAccountRecovery",
+            "recoverCommercialAccount", "Recover account on this paired phone",
             "state !== 'active' && selectedMedia",
         ),
         "mobile/android/app/build.gradle": (
@@ -222,8 +224,12 @@ def native_contract() -> None:
         "**/google-services.json", "**/GoogleService-Info.plist",
     ))
     # CI is now part of the source contract; verify all platform suites are present.
-    for workflow in ("ci-python.yml", "ci-mobile.yml", "ci-desktop.yml", "ci-rust.yml"):
+    for workflow in ("ci-python.yml", "ci-mobile.yml", "ci-desktop.yml", "ci-rust.yml",
+                     "ci-desktop-installers.yml", "ci-dependency-audit.yml"):
         require_file(f".github/workflows/{workflow}", ("pull_request:", "workflow_dispatch:"))
+        workflow_text = require_file(f".github/workflows/{workflow}")
+        if workflow_text and workflow != "ci-dependency-audit.yml" and 'branches: ["main", "perez"]' not in workflow_text:
+            ERRORS.append(f"CI must run on main and perez only: {workflow}")
     # Owner explicitly approved proprietary licensing of original source.
     require_file("LICENSE", ("Proprietary Software License Notice", "Third-party components"))
 
@@ -308,6 +314,20 @@ def design_and_python() -> None:
         "verify_paddle", "verify_ticket", "verify_license",
         "subscription.", "claim_nonce", "Paddle-Signature",
         "LW-CHECKOUT-1", "/v1/billing/checkout-ticket",
+        "/v1/accounts/register", "/v1/accounts/verify-email",
+        "/v1/accounts/recover", "/v1/accounts/complete-recovery",
+    ))
+    require_file("services/billing/laptopwatch_billing/customer_identity.py", (
+        "CustomerIdentityStore", "recovery_code_hash", "LW-RECOVER-1",
+        "attempts<5", "DELETE FROM devices",
+    ))
+    require_file("services/billing/laptopwatch_billing/email_delivery.py", (
+        "SMTP_SSL", "starttls", "create_default_context",
+    ))
+    require_file("services/billing/tests/test_customer_identity.py", (
+        "test_verified_email_creates_one_time_invite_and_offline_recovery_code",
+        "test_recovery_requires_email_token_recovery_code_and_new_device_signature",
+        "test_recovery_bad_code_counts_toward_five_attempt_limit",
     ))
     require_file("services/billing/tests/test_billing.py", (
         "test_webhook_verifier_tampering_and_replay", "test_device_caps_fail_closed",
