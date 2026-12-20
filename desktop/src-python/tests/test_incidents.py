@@ -12,7 +12,8 @@ from laptopwatch.incidents import IncidentStore, PersonCameraGuard
 
 def test_incident_store_is_bounded_and_cursor_is_monotonic(tmp_path):
     store=IncidentStore(tmp_path/"audit"/"incidents.db",retention_days=30,max_rows=10)
-    ids=[store.add(0.86,None,now_ms=1_700_000_000_000+i*1000) for i in range(15)]
+    now_ms = time.time_ns() // 1_000_000
+    ids=[store.add(0.86,None,now_ms=now_ms+i*1000) for i in range(15)]
     assert ids==sorted(ids)
     rows=store.recent(limit=100)
     assert len(rows)==10

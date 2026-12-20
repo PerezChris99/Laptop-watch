@@ -2,11 +2,7 @@
 
 # LaptopWatch — reproducible build and acceptance runbook
 
-**Status: development source only.** Last verified focused test run on the
-pre-release evidence/GNSS/QR modules: 15 tests passed in a Python 3.13
-Linux container with mocked webcam/GPS. The **complete integrated HEAD
-has not been built or tested on Android, Windows, macOS or Linux**.
-Do not distribute unsigned or unknown-good binaries as commercial releases.
+**Status: source/build validated by CI; not approved for commercial distribution.** The repository's GitHub Actions workflows run Python desktop/billing/relay/release tests, mobile JS tests and checks, Android release compilation/unit tests, iOS simulator compilation, desktop UI production bundling, Rust checks and unsigned Windows/macOS/Linux Tauri bundle builds. Check the exact candidate SHA and its run conclusions before relying on them. These jobs do not certify physical devices, live providers, store acceptance or signed installers. Do not distribute unsigned or unapproved binaries as commercial releases.
 
 ## 1. Development prerequisites
 
@@ -20,7 +16,7 @@ Do not distribute unsigned or unknown-good binaries as commercial releases.
 | Windows desktop | WebView2, Microsoft Windows SDK, signing certificate for reputation |
 | Self-hosted relay | Docker/Compose, owner-controlled DNS, real HTTPS, secured disk |
 
-The repository now tracks the Gradle wrapper scripts/JAR and pins the Gradle 9.4.1 distribution SHA-256 in mobile/android/gradle/wrapper/gradle-wrapper.properties. The mobile source preflight validates the wrapper JAR and checksum metadata. A real ./gradlew invocation and Android compilation are still required on a supported host; the tracked wrapper is not a passing build.
+The repository tracks the Gradle wrapper scripts/JAR and pins the Gradle 9.4.1 distribution SHA-256 in `mobile/android/gradle/wrapper/gradle-wrapper.properties`. The mobile CI workflow invokes the wrapper and compiles the Android release target; inspect the exact candidate run before claiming it passed. Physical-device and signing acceptance remain separate.
 
 ## 2. Python and relay security tests
 
@@ -96,13 +92,13 @@ or physical-device acceptance.
 
 ## 3. Android build and release gates
 
-After bootstrapping the standard Gradle wrapper or using Gradle 9.3.1:
+Use the checked-in Gradle wrapper from `mobile/android`:
 
 ```bash
-gradle :app:assembleDebug
-gradle :app:testDebugUnitTest
-gradle :app:lintDebug
-gradle :app:connectedDebugAndroidTest  # physical Android device connected
+./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest
+./gradlew :app:lintDebug
+./gradlew :app:connectedDebugAndroidTest  # physical Android device connected
 ```
 
 Do not commit signing keys. Release APK/AAB requires owner-provided
@@ -133,15 +129,12 @@ Acceptance in a real café-like location:
 python -m pip install -e 'desktop/src-python[test,media,discovery]' pyinstaller pillow
 python desktop/scripts/prepare_sidecar.py
 cd desktop
-npm ci              # after a verified package-lock.json is generated
+npm ci              # uses the tracked, reviewed package-lock.json
 npm run build
 npm run tauri build # needs platform toolchain and signing
 ```
 
-**Current blocker:** No generated `package-lock.json` or signed platform
-installers have been committed. For first-time dependency resolution use
-`npm install` and subsequently commit a reviewed lockfile before reliable
-`npm ci` builds. Running Tauri dev without the sidecar will fail.
+**Current blocker:** The desktop npm lockfile is tracked and used by CI. CI Tauri bundles are unsigned; production code-signing certificates, macOS notarization, Windows publisher identity, install/upgrade/uninstall tests and platform-specific physical acceptance remain outstanding. Running Tauri dev without the sidecar will fail.
 
 Verify Windows 10/11, macOS Apple Silicon/Intel and Ubuntu/Debian versions
 in scope; signing, notarization, permissions, AV false positives, upgrades,
@@ -183,3 +176,26 @@ A production-ready declaration requires signed installers, complete
 device/test matrix evidence, independent security review, legal approval,
 commercial accounts and live operational acceptance. Source commits,
 documentation and a mock test suite do not meet that standard.
+
+
+## Local metadata retention
+
+The desktop service accepts `--location-retention-days N` and
+`--incident-retention-days N` (1–365; default 30). The service removes expired
+local GNSS and verified-incident metadata at startup, on access/ingestion and
+hourly while the service is running. The worker reports cleanup failures to
+the application log. These settings do not delete local photos/videos;
+evidence retention remains an explicit owner action:
+`laptopwatch purge-evidence --retention-days N`. Relay retention is configured
+separately using `LW_RELAY_LOCATION_RETENTION_DAYS` and
+`LW_RELAY_INCIDENT_RETENTION_DAYS`. Off-host backups must have their own
+rotation/deletion policy.
+
+## Paid mobile build key gate
+
+Free/development builds retain blank commercial issuer trust anchors and deny paid features. A paid Android release must explicitly set
+`-PlaptopwatchCommercialBuild=true`; a paid iOS build must set
+`LW_COMMERCIAL_BUILD=1`. These build phases reject missing, malformed or
+mismatched desktop/mobile issuer pins. The proprietor must supply and
+independently approve the issuer public key and provision it with
+`ops/provision_license_issuer.py`; no production key is stored in this repository.

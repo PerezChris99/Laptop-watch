@@ -1,4 +1,4 @@
-> **Retirement checkpoint:** the former Kotlin controller was deleted with express owner permission before device parity acceptance. Apply this test matrix to the current React Native `mobile/android` and `mobile/ios` apps plus Tauri/Python service. Old Kotlin test names are historical. No hardware outcomes have been certified.
+> **Retirement checkpoint:** the former Kotlin controller was deleted with express owner permission before device parity acceptance. Apply this test matrix to the current React Native `mobile/android` and `mobile/ios` apps plus Tauri/Python service. Old Kotlin test names are historical. GitHub Actions executes current source/build suites on `perez` and pull requests. No physical-device outcomes have been certified.
 
 # LaptopWatch — automated and physical acceptance matrix
 
@@ -43,7 +43,7 @@ Test report must contain build commit, environment, time, log/video evidence and
 | PY-GPS-02 | Fixes persist after restart; stale state reported | PASS: local SQLite unit tests |
 | PY-GPS-03 | Offline queue retains unacknowledged records; retry only marks on delivery | PASS: local mocked unit tests |
 | PY-GPS-04 | Real GNSS hardware and OS permission accuracy compared with reference | NOT RUN |
-| PY-GPS-05 | Paired WAN location relay receives on reconnect and phone displays last delivered record | NOT IMPLEMENTED |
+| PY-GPS-05 | Paired WAN location relay receives on reconnect and phone displays last delivered record | SOURCE IMPLEMENTED; automated sender/relay tests run in CI; real relay, GNSS and physical handset acceptance NOT RUN |
 | AND-CAM-01 | Android Photo/Record/Download signed control and consent | NOT IMPLEMENTED |
 | OS-POWER-01 | Laptop sleep/wake/hibernate/Modern Standby, Find My compatibility | NOT RUN |
 
@@ -62,3 +62,15 @@ Test report must contain build commit, environment, time, log/video evidence and
 
 **Release remains STOP-SHIP.** Isolated source tests cannot replace
 physical webcam/audio, OS lock, Android/iOS, merchant or installer validation.
+
+
+## 20 December 2026 — CI vs field acceptance
+
+The following are source/build checks, not physical-device certification:
+- Python desktop, billing, relay and release-operations tests run in GitHub Actions.
+- Mobile JavaScript tests, lint and types run in GitHub Actions.
+- Android release compilation/unit tests and iOS simulator compilation run in GitHub Actions.
+- Desktop UI production bundle, Rust formatting/tests/Linux compile and unsigned Tauri bundles run in GitHub Actions.
+- Node dependency audit runs for mobile and desktop.
+
+Record exact workflow run URLs and conclusions for the release candidate SHA. Android/iOS simulator or compilation success does not establish real camera, background notification, battery, GNSS, sleep/wake or store-distribution acceptance. Unsigned Tauri bundles do not establish signed installation or Gatekeeper/SmartScreen acceptance. The physical gates above remain UNRUN until a dated report with device/build identifiers and raw evidence is attached.
