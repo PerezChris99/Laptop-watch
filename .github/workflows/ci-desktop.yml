@@ -33,7 +33,6 @@ jobs:
       - run: npm run test:ui
       - run: npm run lint
       - run: npm run check:js
-      - run: npx prettier --write "src-ui/src/**/*.{js,jsx}" "src-ui/src/app.css"
       - run: npm run format:check
       - run: npm run build
       - name: Verify design tokens
