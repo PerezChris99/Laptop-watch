@@ -157,9 +157,9 @@ cd android
 ```
 
 Desktop builds need Rust/Tauri prerequisites and the packaged Python sidecar;
-iOS requires macOS, Xcode and CocoaPods. Do not use `npm ci` until a reviewed
-lockfile has actually been created and committed. Credentials, signing
-identities, real hardware and live provider services are not included.
+iOS requires macOS, Xcode and CocoaPods. Use `npm ci` against the tracked lockfiles for reproducible dependency
+installation. Credentials, signing identities, real hardware and live
+provider services are not included.
 
 ### Strict local verification launcher
 
@@ -175,7 +175,8 @@ python ops/verify_release.py --mode full --json verification-results.json
 The full mode requires real reviewed dependency locks, Android SDK, Rust,
 Xcode on macOS and still marks physical/security/commercial sign-off as
 BLOCKED pending actual evidence. A source-only green result is never
-production approval. This repository does not include GitHub Actions.
+production approval. GitHub Actions workflows run the repository CI suites;
+CI success is not physical-device, merchant or independent security acceptance.
 
 **Authoritative commands and stop-ship checklist:**
 [build and release runbook](docs/RELEASE_RUNBOOK.md) ·
@@ -224,6 +225,15 @@ release preflight checks the same independently verified issuer key in the
 desktop and mobile clients. These are source changes, not proof of a
 successful native build or tested physical-device release.
 
+
+### Customer identity and billing lifecycle
+
+The billing source includes email-verified self-service account registration,
+one-use phone enrollment, high-entropy offline recovery codes, and recovery
+that revokes old device keys before registering a replacement. The separate
+recovery code must be saved outside the phone. Real SMTP delivery and a full
+Paddle sandbox acceptance remain required. See
+[the billing service runbook](services/billing/README.md).
 
 ### Operator release and recovery
 
