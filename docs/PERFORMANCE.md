@@ -64,7 +64,7 @@ The evidence JSON must contain:
 Evaluate, for example:
 
 \`\`\`bash
-python ops/performance_evidence.py --input owner-physical-test.json --output performance-report.json
+python ops/performance_evidence.py --input owner-physical-test.json --raw-log owner-physical-test.log --output performance-report.json
 \`\`\`
 
 Exit code 0 means the submitted performance evidence passed these defined budgets;
