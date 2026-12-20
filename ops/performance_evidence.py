@@ -219,6 +219,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         raw = args.input.read_bytes()
         source = json.loads(raw)
+        if not isinstance(source, dict):
+            raise EvidenceError("evidence input must be a JSON object")
         if not args.raw_log.is_file():
             raise EvidenceError("the original raw measurement log is required")
         digest = hashlib.sha256()
