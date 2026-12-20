@@ -31,12 +31,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install project and test dependencies
+      - name: Install hash-locked project dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e "desktop/src-python[test,media,discovery,release]"
-          python -m pip install -e "services/billing[test]"
-          python -m pip install -e "services/location-relay[test]"
+          python -m pip install --require-hashes -r desktop/src-python/requirements.lock
+          python -m pip install --no-deps -e desktop/src-python
+          python -m pip install --require-hashes -r services/billing/requirements.lock
+          python -m pip install --no-deps -e services/billing
+          python -m pip install --require-hashes -r services/location-relay/requirements.lock
+          python -m pip install --no-deps -e services/location-relay
       - name: Python syntax compilation
         run: |
           python -m compileall -q ops desktop/src-python services/billing services/location-relay
