@@ -24,6 +24,7 @@ FILES = (
     'mobile/package.json',
     'mobile/src/notifications/localIncident.js',
     'docs/images/app_icon.jpg',
+    'mobile/ios/LaptopWatchMobile/LaunchScreen.storyboard',
 )
 
 
@@ -72,3 +73,41 @@ def test_missing_explicit_local_network_permission_is_reported(tmp_path):
     info.write_text(info.read_text().replace('<key>NSLocalNetworkUsageDescription</key>',
                                            '<key>MissingPermissionKey</key>'), encoding='utf-8')
     assert any('NSLocalNetworkUsageDescription' in error for error in audit(root))
+
+def test_launch_storyboard_is_well_formed_and_has_a_valid_initial_controller():
+    assert audit() == []
+
+
+def test_malformed_launch_storyboard_is_reported(tmp_path):
+    root = fixture(tmp_path)
+    story = root / FILES[-1]
+    story.write_text('<document launchScreen="YES"><scene>', encoding='utf-8')
+    assert any('Invalid LaunchScreen.storyboard XML' in error for error in audit(root))
+
+
+def test_launch_storyboard_missing_initial_controller_is_reported(tmp_path):
+    root = fixture(tmp_path)
+    story = root / FILES[-1]
+    story.write_text(story.read_text().replace(
+        'initialViewController="LWLaunchController"',
+        'initialViewController="MissingController"'
+    ), encoding='utf-8')
+    assert any('missing initial view controller' in error for error in audit(root))
+
+
+def test_launch_storyboard_duplicate_ids_are_reported(tmp_path):
+    root = fixture(tmp_path)
+    story = root / FILES[-1]
+    story.write_text(story.read_text().replace(
+        'id="LWLaunchCenterX"', 'id="LWLaunchCenterY"'
+    ), encoding='utf-8')
+    assert any('duplicate object IDs' in error for error in audit(root))
+
+
+def test_launch_storyboard_dangling_constraint_references_are_reported(tmp_path):
+    root = fixture(tmp_path)
+    story = root / FILES[-1]
+    story.write_text(story.read_text().replace(
+        'secondItem="LWLaunchView"', 'secondItem="MissingView"'
+    ), encoding='utf-8')
+    assert any('dangling constraint reference' in error for error in audit(root))
