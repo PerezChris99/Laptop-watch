@@ -338,7 +338,6 @@ def main(argv: list[str] | None = None) -> int:
             if location_store is not None:
                 retention_stores.append(location_store)
             retention_worker = RetentionWorker(retention_stores)
-            retention_worker.start()
             rtc = None
             try:
                 import aiortc
@@ -434,6 +433,7 @@ def main(argv: list[str] | None = None) -> int:
                     owner_thread.join(timeout=1)
                     parser.error('Owner health listener failed to bind; gateway denied')
             tls_runtime_file = create_tls_runtime_file(state_dir)
+            retention_worker.start()
             try:
                 run(app, host=host, port=args.port,
                     ssl_keyfile=str(tls_runtime_file),
